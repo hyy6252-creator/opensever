@@ -1,6 +1,6 @@
 // 전체 화면 아바타 편집기: 큰 미리보기와, 고를 모양을 그림으로 보여준다
 import * as THREE from 'three';
-import { OPTIONS } from './avatar.js';
+import { OPTIONS, NO_TOP, NO_BOTTOM, NO_SHOES } from './avatar.js';
 
 // icon 은 24×24 선 그림의 path
 const TABS = [
@@ -116,12 +116,12 @@ export function setupAvatarEditor({ look, makeCharacter, applyLook, breathe, onC
     onChange();
     dialog.close();
   });
-  // 상의와 하의는 남기고 걸친 것(아우터, 모자, 안경, 목 장식, 손에 든 것)만 벗는다
-  bareButton.addEventListener('click', () => change({ hat: NO_HAT, item: 0, outer: 0, glasses: 0, neck: 0 }));
+  // 내복만 남기고 다 벗는다
+  bareButton.addEventListener('click', () => change({ top: NO_TOP, bottom: NO_BOTTOM, shoes: NO_SHOES, hat: NO_HAT, item: 0, outer: 0, glasses: 0, neck: 0 }));
 
   function drawOptions() {
     resetButton.disabled = saveButton.disabled = !changed();
-    bareButton.disabled = draft.hat === NO_HAT && !draft.item && !draft.outer && !draft.glasses && !draft.neck;
+    bareButton.disabled = draft.top === NO_TOP && draft.bottom === NO_BOTTOM && draft.shoes === NO_SHOES && draft.hat === NO_HAT && !draft.item && !draft.outer && !draft.glasses && !draft.neck;
     const scroll = body.scrollTop;
     body.replaceChildren(...TABS[tab].keys.map((key) => {
       const { label, values, groups } = OPTIONS[key];

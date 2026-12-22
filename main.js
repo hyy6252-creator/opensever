@@ -8,7 +8,7 @@ import { createMinimap } from './minimap.js';
 import { findPath } from './path.js';
 import { buildWardrobe, buildItems, COVERING_HATS } from './wardrobe.js';
 import { buildPlaza, PLAZA_HALF, SEAT_HEIGHT, palette } from './plaza.js';
-import { OPTIONS, pack, packExtra, unpack, loadLook } from './avatar.js';
+import { OPTIONS, NO_TOP, NO_BOTTOM, pack, packExtra, unpack, loadLook } from './avatar.js';
 import { setupAvatarEditor } from './avatar-editor.js';
 import { TORSO, outline, buildClothes, garment, surface } from './clothes.js';
 import { buildFeatures } from './features.js';
@@ -207,7 +207,8 @@ function makeCharacter(look, parent = scene) {
     conditions.push({ object, test });
     return object;
   };
-  const fit = (gender, bottoms, m) => only(m, (look) => look.gender === gender && bottoms.includes(look.bottom));
+  // 하의가 '없음'이면 내복 반바지를 입는다
+  const fit = (gender, bottoms, m) => only(m, (look) => look.gender === gender && bottoms.includes(look.bottom === NO_BOTTOM ? 2 : look.bottom));
 
   const torsos = TORSO.map(({ profile, depth }, gender) => {
     const torso = part('shirt', turned(profile), 0, 0, 0, body);
@@ -294,6 +295,12 @@ function makeCharacter(look, parent = scene) {
     // 반바지는 허벅지만 덮는다
     fit(0, [2], part('pants', turned([[0, -0.29], [0.114, -0.28], [0.12, -0.1], [0.114, 0.02], [0, 0.09]]), 0, 0, 0, hip)).scale.z = 1.2;
     fit(1, [2], part('pants', turned([[0, -0.27], [0.1, -0.26], [0.112, -0.1], [0.103, 0.02], [0, 0.09]]), 0, 0, 0, hip)).scale.z = 1.2;
+    // 내복 반바지 끝단 (남성·여성·공통 굵기)
+    [0.123, 0.115, 0.119].forEach((radius, gender) => {
+      const edge = mesh(new THREE.CylinderGeometry(radius, radius, 0.035, 18), 0xe0d3b4, 0, -0.26, 0, hip);
+      edge.scale.z = 1.2;
+      only(edge, (look) => look.gender === gender && look.bottom === NO_BOTTOM);
+    });
     return hip;
   });
 
@@ -302,8 +309,9 @@ function makeCharacter(look, parent = scene) {
     mesh: (geometry, color, x, y, z, parent) => mesh(geometry, color, x, y, z, parent),
   });
   const plain = (geometry, color, x, y, z, parent) => mesh(geometry, color, x, y, z, parent);
+  const paint = (color, geometry, x, y, z, parent) => mesh(geometry, color, x, y, z, parent);
   const { eyes, fronts } = buildFeatures({ head, body, legs, part, only, slim, mesh: plain });
-  const { hair, hats } = buildWardrobe(head, part);
+  const { hair, hats } = buildWardrobe(head, part, paint);
   // 오른손에 드는 것. 팔을 앞으로 올려도 간식은 똑바로 서 있게 반대로 기울인다
   const hand = pivot(0, -0.53, arms[1]);
   hand.rotation.x = -HOLD;
@@ -319,12 +327,15 @@ function makeCharacter(look, parent = scene) {
   return character;
 }
 
+const IVORY = 0xf6efdc; // 내복 색
 function applyLook(character, look) {
   for (const [kind, meshes] of Object.entries(character.parts)) {
     const finish = kind === 'hairColor' ? hairMaterial : softMaterial;
     // 아우터를 입으면 겉은 아우터 색, 열린 틈(inner)은 윗옷 색
     const key = kind === 'inner' ? 'shirt' : kind === 'shirt' && look.outer ? 'outerColor' : kind;
-    for (const m of meshes) m.material = finish(OPTIONS[key].values[look[key]]);
+    const bare = (kind === 'pants' && look.bottom === NO_BOTTOM)
+      || (look.top === NO_TOP && (kind === 'inner' || (kind === 'shirt' && !look.outer)));
+    for (const m of meshes) m.material = finish(bare ? IVORY : OPTIONS[key].values[look[key]]);
   }
   character.hats.forEach((hat, i) => { hat.visible = i === look.hat; });
   character.hair.forEach(({ base, top }, i) => {

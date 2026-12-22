@@ -1,5 +1,6 @@
 // 윗옷: 몸통 옆선과, 종류마다 다른 깃·단추·지퍼·소매
 import * as THREE from 'three';
+import { NO_TOP } from './avatar.js';
 
 // 옆선은 아래에서 위로 [반지름, 높이], depth 는 앞뒤로 눌린 정도. 0 남성, 1 여성, 2 공통
 export const TORSO = [
@@ -8,11 +9,15 @@ export const TORSO = [
   { depth: 0.78, profile: [[0.178, 0.89], [0.19, 0.945], [0.19, 1.01], [0.214, 1.115], [0.246, 1.215], [0.244, 1.295], [0.195, 1.365], [0.103, 1.41], [0, 1.42]] },
 ];
 // OPTIONS.top 순서 뒤에 코트·패딩을 더한 옷 번호. 품(몸통 두께 배율)과 긴소매 여부
-const FIT = [1, 1.07, 1.08, 1.01, 1.02, 1.09, 1.13, 1.12, 1.2];
-const LONG = [false, true, true, true, true, true, true, true, true];
-const [, SWEAT, HOODIE, SHIRT, BLOUSE, CARDIGAN, WINDBREAKER, COAT, PADDED] = FIT.keys();
+const FIT = [1, 1.07, 1.08, 1.01, 1.02, 1.09, 1.13, 1.12, 1.2, 1];
+const LONG = [false, true, true, true, true, true, true, true, true, false];
+const [, SWEAT, HOODIE, SHIRT, BLOUSE, CARDIGAN, WINDBREAKER, COAT, PADDED, UNDERWEAR] = FIT.keys();
+const TRIM = 0xe0d3b4; // 내복의 시보리
 // 아우터를 입으면 그 옷이 겉에 보인다
-export const garment = (look) => (look.outer ? CARDIGAN + look.outer - 1 : look.top);
+export const garment = (look) => {
+  if (look.outer) return CARDIGAN + look.outer - 1;
+  return look.top === NO_TOP ? UNDERWEAR : look.top;
+};
 const WHITE = 0xf7f3ea;
 const DARK = 0x4a3b32;
 
@@ -89,7 +94,12 @@ export function buildClothes({ body, arms, torsos, mesh, part, only, slim }) {
       const hem = () => { band(points[0].y + 0.01, points[0].y + 0.09, null, 1.085).scale.z *= 1.09; }; // 벨트가 비치지 않게 넉넉히
       const line = (half, color, y0 = points[0].y + 0.02, y1 = 1.39) => ribbon(y0, y1, () => half, color, undefined, 0.008);
 
-      if (top === SWEAT) {
+      if (top === UNDERWEAR) {
+        neckRing(0.108, 0.018, 1.41, TRIM);
+        ribbon(1.24, 1.39, () => 0.014, TRIM);
+        for (const y of [1.265, 1.315, 1.365]) button(y, 0, DARK);
+        band(points[0].y + 0.01, points[0].y + 0.06, TRIM, 1.07).scale.z *= 1.07;
+      } else if (top === SWEAT) {
         hem();
         neckRing(0.108, 0.022, 1.412, WHITE);
         const badge = mesh(new THREE.SphereGeometry(0.045, 16, 10), WHITE, 0.07, 1.22, front(0.07, 1.22, 0), group);
@@ -160,6 +170,10 @@ export function buildClothes({ body, arms, torsos, mesh, part, only, slim }) {
 
   // 긴소매와 소맷부리
   arms.forEach((shoulder) => {
+    // 내복 반팔 끝단
+    const edge = mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.035, 14), TRIM, 0, -0.21, 0, shoulder);
+    only(edge, (look) => garment(look) === UNDERWEAR);
+    slim(edge, 0.76);
     FIT.forEach((_, top) => {
       if (!LONG[top]) return;
       const puffy = top === BLOUSE;

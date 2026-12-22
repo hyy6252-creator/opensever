@@ -1,4 +1,8 @@
 // 아바타 선택지와 저장
+// 상의·하의의 '없음' 번호. 고르면 아이보리 내복(반팔·반바지) 차림이 된다
+export const NO_TOP = 7;
+export const NO_BOTTOM = 4;
+export const NO_SHOES = 4; // 맨발
 const CLOTH_COLORS = [0xff9f43, 0xef5777, 0x575fcf, 0x0be881, 0xffd32a, 0x34ace0, 0xf5f6fa, 0x2f3542];
 
 export const OPTIONS = {
@@ -21,9 +25,9 @@ export const OPTIONS = {
     groups: [['짧은 머리', [0, 11, 12, 6]], ['중간 길이', [2, 13, 8, 7]], ['긴 머리', [1, 9, 10]], ['묶은 머리', [3, 4, 5]]],
   },
   hairColor: { label: '머리색', values: [0x6b4a32, 0x2d2d2d, 0xb5793f, 0xf2d27a, 0xd9534f, 0xff9ff3, 0x4a69bd, 0xdfe4ea] },
-  bottom: { label: '하의', values: ['바지', '스커트', '반바지', '롱스커트'] },
+  bottom: { label: '하의', values: ['바지', '스커트', '반바지', '롱스커트', '없음'], groups: [[null, [4, 0, 1, 2, 3]]] },
   item: { label: '손에 든 것', values: ['없음', '호떡', '붕어빵', '마시멜로', '핫초코'] },
-  top: { label: '윗옷', values: ['티셔츠', '맨투맨', '후드티', '셔츠', '블라우스', '가디건', '바람막이'], groups: [[null, [0, 1, 2, 3, 4]]] },
+  top: { label: '윗옷', values: ['티셔츠', '맨투맨', '후드티', '셔츠', '블라우스', '가디건', '바람막이', '없음'], groups: [[null, [7, 0, 1, 2, 3, 4]]] },
   // 0 이 보통이라 예전에 저장한 아바타는 보통으로 보인다
   build: { label: '체격', values: ['보통', '슬림', '든든'], groups: [[null, [1, 0, 2]]] },
   // 아래는 두 번째 숫자(extra)에 담는 항목. 0 은 항목이 생기기 전의 모습이다
@@ -31,7 +35,7 @@ export const OPTIONS = {
   mouth: { label: '입', values: ['작은 입', '미소', '활짝', '고양이'] },
   outer: { label: '아우터', values: ['없음', '가디건', '바람막이', '코트', '패딩'] },
   outerColor: { label: '아우터 색', values: CLOTH_COLORS },
-  shoes: { label: '신발', values: ['단화', '운동화', '부츠', '구두'] },
+  shoes: { label: '신발', values: ['단화', '운동화', '부츠', '구두', '없음'], groups: [[null, [4, 0, 1, 2, 3]]] },
   shoeColor: { label: '신발 색', values: [0x3d3d4a, 0xf5f6fa, 0x8a5a3b, 0xc0392b, 0x34608f, 0xe8a0b4] },
   glasses: { label: '안경', values: ['없음', '동그란 안경', '네모 안경', '선글라스'] },
   neck: { label: '목 장식', values: ['없음', '목도리', '나비넥타이', '목걸이'] },
@@ -64,7 +68,7 @@ export function packExtra(look) {
 
 // 예전에 윗옷으로 골랐던 가디건·바람막이는 같은 색 아우터로 옮긴다
 function moveOuter(look) {
-  if (look.top < 5) return look;
+  if (look.top !== 5 && look.top !== 6) return look;
   Object.assign(look, { outer: look.top - 4, outerColor: look.shirt, top: 0 });
   return look;
 }

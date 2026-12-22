@@ -6,7 +6,6 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 export const COVERING_HATS = new Set([0, 1, 2, 4, 9]);
 
 const ball = (r) => new THREE.SphereGeometry(r, 16, 12);
-const cap = (r, portion) => new THREE.SphereGeometry(r, 16, 10, 0, Math.PI * 2, 0, Math.PI * portion);
 const capsule = (r, length) => new THREE.CapsuleGeometry(r, length, 4, 10);
 const cone = (r, height, sides = 16) => new THREE.ConeGeometry(r, height, sides);
 const cylinder = (top, bottom, height, open = false) =>
@@ -236,7 +235,162 @@ function hairShapes() {
 }
 
 // part(색 종류, 모양, x, y, z, 부모) 로 색이 바뀌는 부품을 만든다
-export function buildWardrobe(body, part) {
+// 옆선 [반지름, 높이] 을 돌려 만든다 (아래에서 위로 적으면 겉면이 바깥을 본다)
+const spin = (profile, start = Math.PI, length = Math.PI * 2, segments = 48) =>
+  new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), segments, start, length);
+// 둘레를 따라 골(주름)을 낸다
+const ribbed = (geometry, count, depth) => {
+  const spot = geometry.attributes.position;
+  for (let i = 0; i < spot.count; i++) {
+    const x = spot.getX(i), z = spot.getZ(i);
+    const k = 1 + depth * Math.sin(Math.atan2(x, z) * count);
+    spot.setXYZ(i, x * k, spot.getY(i), z * k);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+};
+// 털방울: 표면을 오톨도톨하게 한다
+const pompom = (r) => {
+  const geometry = new THREE.SphereGeometry(r, 24, 18);
+  const spot = geometry.attributes.position;
+  for (let i = 0; i < spot.count; i++) {
+    const x = spot.getX(i), y = spot.getY(i), z = spot.getZ(i);
+    const k = 1 + 0.09 * Math.sin((x * 9) / r) * Math.sin((y * 9) / r) * Math.sin((z * 9) / r);
+    spot.setXYZ(i, x * k, y * k, z * k);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+};
+
+const CREAM = 0xf7f3ea;
+const BAND = 0x4a3b32;
+
+function buildHats(hats, wear, add) {
+  const [party, ballCap, brim, , beanie, crown, ribbon, headphones, catEars, topHat] = hats;
+  const paint = (parent, color, geometry, x = 0, y = 0, z = 0) => add(color, geometry, x, y, z, parent);
+  const flat = (m, sx, sy, sz) => {
+    m.scale.set(sx, sy, sz);
+    return m;
+  };
+
+  // 고깔: 한쪽으로 비스듬히 얹은 파티 모자
+  const cone = new THREE.Group();
+  cone.position.set(0.1, 0.37, 0);
+  cone.rotation.z = -0.24;
+  party.add(cone);
+  wear(cone, spin([[0.23, 0], [0.16, 0.14], [0.08, 0.31], [0.012, 0.45]]));
+  for (const [r, y] of [[0.175, 0.115], [0.105, 0.255]]) {
+    paint(cone, CREAM, new THREE.TorusGeometry(r, 0.016, 8, 32), 0, y, 0).rotation.x = Math.PI / 2;
+  }
+  paint(cone, CREAM, new THREE.TorusGeometry(0.23, 0.028, 8, 32), 0, 0.005, 0).rotation.x = Math.PI / 2;
+  paint(cone, CREAM, pompom(0.07), 0, 0.48, 0);
+
+  // 캡: 둥근 모자통과 앞으로 휘어 내려간 챙
+  wear(ballCap, spin([[0.466, 0.13], [0.458, 0.24], [0.41, 0.37], [0.29, 0.465], [0.13, 0.51], [0, 0.518]]));
+  const visor = spin([[0.44, 0.14], [0.56, 0.122], [0.69, 0.078], [0.695, 0.1], [0.56, 0.152], [0.44, 0.175]], -1.05, 2.1, 24);
+  const spot = visor.attributes.position;
+  for (let i = 0; i < spot.count; i++) {
+    const x = spot.getX(i), z = spot.getZ(i);
+    const r = Math.hypot(x, z), around = Math.atan2(x, z);
+    const k = (0.44 + (r - 0.44) * Math.sqrt(Math.max(0, Math.cos(around * 1.49)))) / r;
+    spot.setXYZ(i, x * k, spot.getY(i), z * k);
+  }
+  visor.computeVertexNormals();
+  wear(ballCap, visor);
+  wear(ballCap, new THREE.SphereGeometry(0.038, 12, 8), 0, 0.52, 0);
+  flat(paint(ballCap, CREAM, new THREE.SphereGeometry(0.075, 20, 14), 0, 0.33, 0.425), 1, 0.85, 0.22).rotation.x = -0.6;
+
+  // 챙모자: 넓게 휜 챙과 리본 띠
+  wear(brim, spin([[0.38, 0.19], [0.55, 0.163], [0.69, 0.182], [0.715, 0.205], [0.69, 0.222], [0.55, 0.205], [0.4, 0.235]]));
+  wear(brim, spin([[0.43, 0.2], [0.405, 0.36], [0.35, 0.47], [0.22, 0.515], [0.09, 0.495], [0, 0.485]]));
+  paint(brim, CREAM, spin([[0.446, 0.222], [0.434, 0.3]]));
+  for (const side of SIDES) {
+    flat(paint(brim, CREAM, new THREE.SphereGeometry(0.075, 14, 10), 0.4 + side * 0.012, 0.26 + side * 0.035, 0.17 - side * 0.06), 0.35, 0.55, 1).rotation.x = side * 0.5;
+  }
+
+  // 비니: 골지 뜨개와 접어 올린 단, 털방울
+  wear(beanie, ribbed(spin([[0.466, 0.15], [0.468, 0.23], [0.43, 0.37], [0.33, 0.48], [0.18, 0.545], [0, 0.565]], Math.PI, Math.PI * 2, 112), 28, 0.016));
+  wear(beanie, ribbed(spin([[0.45, 0.085], [0.49, 0.095], [0.505, 0.13], [0.502, 0.21], [0.475, 0.235], [0.455, 0.23]], Math.PI, Math.PI * 2, 112), 36, 0.014));
+  paint(beanie, CREAM, pompom(0.125), 0, 0.65, 0);
+
+  // 왕관: 뾰족한 끝마다 구슬, 띠에는 보석
+  const points = 5;
+  const around = points * 8;
+  const vertices = [], index = [];
+  for (const [r, flip] of [[0.262, false], [0.246, true]]) {
+    const base = vertices.length / 3;
+    for (let i = 0; i <= around; i++) {
+      const a = (i / around) * Math.PI * 2;
+      const tip = 1 - Math.abs(((i / around) * points) % 1 - 0.5) * 2;
+      const top = 0.13 + 0.13 * tip ** 1.6;
+      vertices.push(Math.sin(a) * r, 0, Math.cos(a) * r, Math.sin(a) * r * 1.12, top, Math.cos(a) * r * 1.12);
+    }
+    for (let i = 0; i < around; i++) {
+      const v = base + i * 2;
+      index.push(...(flip ? [v, v + 1, v + 2, v + 1, v + 3, v + 2] : [v, v + 2, v + 1, v + 1, v + 2, v + 3]));
+    }
+  }
+  const zigzag = new THREE.BufferGeometry();
+  zigzag.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  zigzag.setIndex(index);
+  zigzag.computeVertexNormals();
+  const coronet = new THREE.Group();
+  coronet.position.y = 0.37;
+  crown.add(coronet);
+  wear(coronet, zigzag);
+  for (const y of [0.005, 0.075]) wear(coronet, new THREE.TorusGeometry(0.262 + y * 0.12, 0.016, 8, 40), 0, y, 0).rotation.x = Math.PI / 2;
+  for (let i = 0; i < points; i++) {
+    const a = ((i + 0.5) / points) * Math.PI * 2;
+    paint(coronet, CREAM, new THREE.SphereGeometry(0.033, 12, 8), Math.sin(a) * 0.293, 0.272, Math.cos(a) * 0.293);
+    const b = (i / points) * Math.PI * 2;
+    paint(coronet, i % 2 ? 0x34ace0 : 0xef5777, new THREE.SphereGeometry(0.03, 12, 8), Math.sin(b) * 0.272, 0.042, Math.cos(b) * 0.272);
+  }
+
+  // 리본: 머리 옆에 단 도톰한 나비 모양
+  const bow = new THREE.Group();
+  bow.position.set(0.27, 0.34, 0.2);
+  bow.rotation.set(-0.45, 0.45, -0.45);
+  ribbon.add(bow);
+  for (const side of SIDES) {
+    const loop = wear(bow, spin([[0.001, 0], [0.045, 0.04], [0.095, 0.13], [0.09, 0.175], [0.04, 0.2], [0.001, 0.195]], 0, Math.PI * 2, 24));
+    loop.rotation.z = -side * 1.45;
+    loop.scale.set(1, 1, 0.5);
+    const tail = wear(bow, new THREE.CylinderGeometry(0.018, 0.05, 0.17, 12), side * 0.055, -0.09, -0.01);
+    tail.rotation.z = side * 0.55;
+    tail.scale.z = 0.35;
+  }
+  flat(wear(bow, new THREE.SphereGeometry(0.052, 16, 12), 0, 0, 0.01), 1, 1.1, 0.8);
+
+  // 헤드폰: 폭신한 귀덮개와 정수리 쿠션
+  wear(headphones, new THREE.TorusGeometry(0.505, 0.033, 10, 48, Math.PI), 0, 0.02, -0.02);
+  paint(headphones, CREAM, new THREE.TorusGeometry(0.5, 0.047, 10, 24, Math.PI * 0.36), 0, 0.02, -0.02).rotation.z = Math.PI * 0.32;
+  for (const side of SIDES) {
+    const cup = wear(headphones, spin([[0.001, -0.07], [0.12, -0.065], [0.155, -0.035], [0.155, 0.035], [0.12, 0.068], [0.001, 0.078]], 0, Math.PI * 2, 32), side * 0.53, -0.01, -0.02);
+    cup.rotation.z = -side * Math.PI / 2;
+    paint(headphones, CREAM, new THREE.TorusGeometry(0.105, 0.042, 10, 28), side * 0.46, -0.01, -0.02).rotation.y = Math.PI / 2;
+    paint(headphones, CREAM, new THREE.SphereGeometry(0.045, 16, 10), side * 0.605, -0.01, -0.02).scale.set(0.3, 1, 1);
+  }
+
+  // 고양이귀: 끝이 둥근 귀와 분홍 속, 가는 머리띠
+  wear(catEars, new THREE.TorusGeometry(0.455, 0.022, 8, 48, Math.PI * 0.8), 0, 0.01, 0.02).rotation.z = Math.PI * 0.1;
+  for (const side of SIDES) {
+    const ear = new THREE.Group();
+    ear.position.set(side * 0.25, 0.37, 0.02);
+    ear.rotation.z = -side * 0.42;
+    catEars.add(ear);
+    const shape = [[0.15, 0], [0.133, 0.075], [0.082, 0.175], [0.035, 0.235], [0.001, 0.25]];
+    flat(wear(ear, spin(shape, 0, Math.PI * 2, 24)), 1, 1, 0.5);
+    flat(paint(ear, 0xffa9b8, spin(shape, 0, Math.PI * 2, 24), 0, 0.022, 0.04), 0.62, 0.68, 0.3);
+  }
+
+  // 신사모: 살짝 말린 챙과 잘록한 통
+  wear(topHat, spin([[0.38, 0.215], [0.56, 0.2], [0.635, 0.235], [0.625, 0.258], [0.55, 0.232], [0.38, 0.248]]));
+  wear(topHat, spin([[0.37, 0.23], [0.335, 0.42], [0.345, 0.56], [0.37, 0.66], [0.345, 0.69], [0.18, 0.7], [0, 0.7]]));
+  paint(topHat, BAND, spin([[0.376, 0.248], [0.357, 0.34]]));
+  paint(topHat, 0xe0b84c, new THREE.BoxGeometry(0.075, 0.062, 0.02), 0, 0.295, 0.37).rotation.x = -0.18;
+}
+
+export function buildWardrobe(body, part, add) {
   const group = () => {
     const g = new THREE.Group();
     body.add(g);
@@ -251,44 +405,14 @@ export function buildWardrobe(body, part) {
     return style;
   });
 
-  const hats = Array.from({ length: 10 }, group);
-  const [coneHat, ballCap, brim, , beanie, crown, ribbon, headphones, catEars, topHat] = hats;
-  const wear = (parent, geometry, x, y, z) => part('hatColor', geometry, x, y, z, parent);
-
-  wear(coneHat, cone(0.27, 0.45), 0, 2.37, 0);
-
-  wear(ballCap, cap(0.44, 0.32), 0, 1.89, 0);
-  wear(ballCap, new THREE.BoxGeometry(0.34, 0.05, 0.26), 0, 2.11, 0.42);
-
-  wear(brim, cylinder(0.62, 0.62, 0.05), 0, 2.13, 0);
-  wear(brim, cylinder(0.3, 0.37, 0.28), 0, 2.27, 0);
-
-  wear(beanie, cap(0.45, 0.4), 0, 1.89, 0);
-  wear(beanie, new THREE.TorusGeometry(0.42, 0.055, 8, 24), 0, 2.03, 0).rotation.x = Math.PI / 2;
-  wear(beanie, ball(0.11), 0, 2.38, 0);
-
-  wear(crown, cylinder(0.27, 0.23, 0.14, true), 0, 2.29, 0);
-  for (let i = 0; i < 6; i++) {
-    const angle = (i / 6) * Math.PI * 2;
-    wear(crown, cone(0.07, 0.16, 8), Math.sin(angle) * 0.25, 2.43, Math.cos(angle) * 0.25);
-  }
-
-  for (const s of SIDES) {
-    wear(ribbon, cone(0.12, 0.22), 0.22 + s * 0.11, 2.24, 0.14).rotation.z = s * Math.PI / 2;
-  }
-  wear(ribbon, ball(0.06), 0.22, 2.24, 0.14);
-
-  wear(headphones, new THREE.TorusGeometry(0.52, 0.04, 8, 24, Math.PI), 0, 1.86, -0.02);
-  for (const s of SIDES) {
-    wear(headphones, cylinder(0.15, 0.15, 0.12), s * 0.52, 1.83, -0.02).rotation.z = Math.PI / 2;
-  }
-
-  for (const s of SIDES) {
-    wear(catEars, cone(0.15, 0.27, 4), s * 0.25, 2.27, 0).rotation.z = -s * 0.35;
-  }
-
-  wear(topHat, cylinder(0.47, 0.47, 0.05), 0, 2.15, 0);
-  wear(topHat, cylinder(0.29, 0.27, 0.46), 0, 2.4, 0);
+  // 모자는 머리 중심을 원점으로 만들고, 얼굴이 보이도록 살짝 뒤로 젖혀 쓴다
+  const hats = Array.from({ length: 10 }, () => {
+    const g = group();
+    g.position.y = HEAD_Y;
+    return g;
+  });
+  for (const i of [1, 2, 4, 5, 9]) hats[i].rotation.x = -0.12;
+  buildHats(hats, (parent, geometry, x = 0, y = 0, z = 0) => part('hatColor', geometry, x, y, z, parent), add);
 
   return { hair, hats };
 }

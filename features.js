@@ -88,13 +88,15 @@ export function buildFeatures({ head, body, legs, part, only, slim, mesh }) {
   put(chain, ball(0.028), GOLD, 0, 1.29, 0.008);
   const fronts = [tail, bow, chain];
 
-  // 신발: 단화, 운동화, 부츠, 구두
+  // 신발: 단화, 운동화, 부츠, 구두, 맨발
   for (const hip of legs) {
     const foot = new THREE.Group();
     foot.position.set(0, -0.66, 0.05);
     hip.add(foot);
     slim(foot, 0.74, 0.58, 1.08);
     const style = (i) => group(foot, 'shoes', i);
+    const bare = part('skin', ball(0.11), 0, -0.01, 0.005, style(4));
+    bare.scale.set(0.82, 0.66, 1.35);
     const dyed = (g, geometry, x, y, z, sx = 1, sy = 1, sz = 1) => {
       const m = part('shoeColor', geometry, x, y, z, g);
       m.scale.set(sx, sy, sz);
