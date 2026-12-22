@@ -270,6 +270,26 @@ document.getElementById('jump-button').addEventListener('click', (e) => {
 // 다른 접속자
 const remotes = new Map();
 
+// 이름표와 말풍선은 확대해도 화면에서 같은 크기로 보인다
+const LABEL_Y = 2.6;
+const NAME_HEIGHT = 30; // 화면 픽셀
+
+function labelSprite(canvas, width, height) {
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: new THREE.CanvasTexture(canvas), depthTest: false, sizeAttenuation: false,
+  }));
+  sprite.userData = { width, height };
+  sprite.position.y = LABEL_Y;
+  fitLabel(sprite);
+  return sprite;
+}
+
+// 원하는 픽셀 크기를 화면 높이에 대한 비율로 바꾼다
+function fitLabel(sprite) {
+  const unit = (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / innerHeight;
+  sprite.scale.set(sprite.userData.width * unit, sprite.userData.height * unit, 1);
+}
+
 function nameTag(text) {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
@@ -283,12 +303,7 @@ function nameTag(text) {
   ctx.strokeText(text, 128, 32);
   ctx.fillStyle = '#fff';
   ctx.fillText(text, 128, 32);
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: new THREE.CanvasTexture(canvas), depthTest: false,
-  }));
-  sprite.scale.set(3, 0.75, 1);
-  sprite.position.y = 3.1;
-  return sprite;
+  return labelSprite(canvas, NAME_HEIGHT * 4, NAME_HEIGHT);
 }
 
 function setRemotePlayers(players) {
@@ -349,12 +364,9 @@ function bubbleSprite(text) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   lines.forEach((line, i) => ctx.fillText(line, canvas.width / 2, 32 + i * 40));
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: new THREE.CanvasTexture(canvas), depthTest: false,
-  }));
-  sprite.scale.set(canvas.width / 80, canvas.height / 80, 1);
-  sprite.center.set(0.5, 0);
-  sprite.position.y = 3.6;
+  const sprite = labelSprite(canvas, canvas.width * 0.5, canvas.height * 0.5);
+  // 이름표 바로 위에 놓이도록 화면 기준으로 띄운다
+  sprite.center.set(0.5, -(NAME_HEIGHT / 2) / sprite.userData.height);
   return sprite;
 }
 
@@ -527,6 +539,10 @@ addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  for (const character of [me, ...remotes.values()]) {
+    if (character.tag) fitLabel(character.tag);
+    if (character.bubble) fitLabel(character.bubble);
+  }
 });
 
 controls.target.set(player.position.x, 1.2, player.position.z);
