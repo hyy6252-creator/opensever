@@ -29,13 +29,15 @@ export function createMinimap({ half, plaza, circles, rects }) {
     ctx.translate(size / 2, size / 2);
     ctx.rotate(angle);
     ctx.scale(scale, scale);
-    ctx.fillStyle = '#8fce6a';
+    ctx.fillStyle = '#e4eef6';
     ctx.fillRect(-half, -half, half * 2, half * 2);
     ctx.fillStyle = '#d9c29a';
     ctx.fillRect(-half, -2, half * 2, 4);
     ctx.fillRect(-2, -half, 4, half * 2);
-    ctx.fillStyle = '#f1ddbd'; // 광장
-    ctx.fillRect(-plaza, -plaza, plaza * 2, plaza * 2);
+    ctx.fillStyle = '#c3d8ea'; // 광장
+    ctx.beginPath();
+    ctx.arc(0, 0, plaza, 0, Math.PI * 2);
+    ctx.fill();
     for (const r of rects) {
       ctx.fillStyle = r.color || '#b5654a';
       ctx.fillRect(r.x - r.hw, r.z - r.hd, r.hw * 2, r.hd * 2);

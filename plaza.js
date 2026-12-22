@@ -1,48 +1,22 @@
-// 마을 가운데의 겨울 축제 광장
+// 마을 광장의 뼈대. 계절마다 바뀌는 내용은 아래 import 한 줄로 갈아끼운다
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { buildTree } from './tree.js';
-import { buildZones, paintZones } from './zones.js';
+import * as season from './winter.js';
 
-export const PLAZA_HALF = 18;
+export const PLAZA_HALF = 18; // 둥근 광장의 반지름
 export const SEAT_HEIGHT = 0.55; // 땅에 앉을 때보다 이만큼 높이 앉는다
+export const palette = season.palette;
 
 const sphere = (r) => new THREE.SphereGeometry(r, 12, 8);
 const cylinder = (top, bottom, height, sides = 12) => new THREE.CylinderGeometry(top, bottom, height, sides);
 
-// 타일 바닥은 조각을 늘어놓는 대신 그림 한 장으로 만든다
+// 바닥은 조각을 늘어놓는 대신 그림 한 장으로 만든다
 function floorTexture() {
   const size = 2048;
   const unit = size / (PLAZA_HALF * 2); // 마을 1칸의 픽셀 수
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  const px = (v) => (v + PLAZA_HALF) * unit;
-  const area = (x, z, w, d, color) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(px(x - w / 2), px(z - d / 2), w * unit, d * unit);
-  };
-  const ring = (x, z, r, width, color) => {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = width * unit;
-    ctx.beginPath();
-    ctx.arc(px(x), px(z), r * unit, 0, Math.PI * 2);
-    ctx.stroke();
-  };
-
-  for (let x = -PLAZA_HALF; x < PLAZA_HALF; x++) {
-    for (let z = -PLAZA_HALF; z < PLAZA_HALF; z++) {
-      ctx.fillStyle = (x + z) % 2 ? '#ecd5b3' : '#f3e0c2';
-      ctx.fillRect(px(x), px(z), unit + 1, unit + 1);
-    }
-  }
-  ring(0, 0, 5.2, 0.35, '#d0603f');
-  ring(0, 0, 5.9, 0.12, '#d0603f');
-  paintZones(ctx, px, unit);
-  ctx.strokeStyle = '#b5754a';
-  ctx.lineWidth = 0.5 * unit;
-  ctx.strokeRect(0, 0, size, size);
-
+  season.paintFloor(canvas.getContext('2d'), (v) => (v + PLAZA_HALF) * unit, unit, PLAZA_HALF);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
@@ -66,7 +40,7 @@ export function buildPlaza({ scene, mesh, box, circles, rects, label }) {
   };
   const round = (w, h, d, r = 0.05) => new RoundedBoxGeometry(w, h, d, 3, r);
   const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(PLAZA_HALF * 2, PLAZA_HALF * 2),
+    new THREE.CircleGeometry(PLAZA_HALF, 96),
     new THREE.MeshStandardMaterial({ map: floorTexture() }),
   );
   floor.rotation.x = -Math.PI / 2;
@@ -117,9 +91,6 @@ export function buildPlaza({ scene, mesh, box, circles, rects, label }) {
     seatObjects.push(group);
   };
 
-  // 가운데 큰 트리와 장식
-  const animate = buildTree({ scene, mesh, soft, glow, place, round, box, cylinder, sphere, circles });
-
   // 벤치
   const bench = (x, z, turn) => {
     const g = place(x, z, turn, 2.4, 0.9, '#8a5a3b');
@@ -136,12 +107,8 @@ export function buildPlaza({ scene, mesh, box, circles, rects, label }) {
     }
     seatable(g, [-0.55, 0.55], 1);
   };
-  bench(0, -8, 0);
-  bench(-8, 0, Math.PI / 2);
-  bench(8, 0, -Math.PI / 2);
-
   // 가로등
-  for (const [x, z] of [[-4.6, -17], [4.6, -17], [-17, 4.6], [17, -4.6], [4.6, 17], [-4.6, 17]]) {
+  const lamp = (x, z) => {
     const iron = 0x2b2f36;
     soft(cylinder(0.24, 0.3, 0.22), iron, x, 0.18, z, scene, 0.4);
     soft(cylinder(0.075, 0.11, 2.7), iron, x, 1.6, z, scene, 0.4);
@@ -154,48 +121,11 @@ export function buildPlaza({ scene, mesh, box, circles, rects, label }) {
     soft(new THREE.ConeGeometry(0.4, 0.28, 8), iron, x, 3.6, z, scene, 0.4);
     soft(sphere(0.07), iron, x, 3.8, z, scene, 0.4);
     circles.push({ x, z, r: 0.2, color: '#2f3542' });
-  }
-
-  // 화단
-  const planter = (x, z, turn) => {
-    const g = place(x, z, turn, 2.6, 0.9, '#4fa35a');
-    soft(round(2.6, 0.48, 0.9), 0xa9623c, 0, 0.24, 0, g);
-    soft(round(2.72, 0.1, 1.02, 0.03), 0xc07a4e, 0, 0.5, 0, g);
-    soft(box(2.45, 0.05, 0.75), 0x4a2f1d, 0, 0.55, 0, g);
-    for (let i = 0; i < 16; i++) {
-      const dx = -1.05 + (i % 8) * 0.3;
-      const dz = i < 8 ? -0.17 : 0.17;
-      mesh(new THREE.IcosahedronGeometry(0.22 + (i % 3) * 0.04, 1), i % 2 ? 0x66bb6a : 0x3f9150, dx, 0.7 + (i % 3) * 0.05, dz, g);
-      if (i % 3 === 0) glow(sphere(0.07), i % 2 ? 0xffffff : 0xff6b81, dx, 0.98, dz + 0.08, g);
-    }
   };
-  for (const side of [-1, 1]) {
-    planter(side * 11.5, 17.4, 0);
-    planter(17.4, side * 11.5, Math.PI / 2);
-    planter(side * 2.9, 11, Math.PI / 2);
-  }
 
-  // 네 구역(라운지, 카페, 게임 코너, 간식 가게)
-  const animateZones = buildZones({ scene, mesh, soft, glow, place, seatable, round, box, cylinder, sphere, circles, label });
-
-  // 쓰레기통과 안내판
-  [[0x3d8bd9, -1], [0x4fa35a, 0], [0xf2b632, 1]].forEach(([color, i]) => {
-    const x = i * 0.55;
-    soft(cylinder(0.22, 0.19, 0.7), color, x, 0.42, -17.4, scene, 0.5);
-    soft(cylinder(0.25, 0.25, 0.1), 0x2b2f36, x, 0.82, -17.4, scene, 0.4);
+  const animate = season.build({
+    scene, mesh, soft, glow, place, seatable, round, box, cylinder, sphere, circles, rects, label, bench, lamp,
+    radius: PLAZA_HALF,
   });
-  circles.push({ x: 0, z: -17.4, r: 0.8, color: '#3d8bd9' });
-  soft(cylinder(0.07, 0.09, 1.5), 0x5b3a24, -17.3, 0.75, 0);
-  soft(round(0.12, 0.8, 1.3), 0xb5773f, -17.3, 1.6, 0);
-  soft(box(0.04, 0.62, 1.1), 0xfff3e6, -17.22, 1.6, 0);
-  circles.push({ x: -17.3, z: 0, r: 0.3, color: '#b5773f' });
-
-  return {
-    seats,
-    seatObjects,
-    animate(time) {
-      animate(time);
-      animateZones(time);
-    },
-  };
+  return { seats, seatObjects, animate };
 }

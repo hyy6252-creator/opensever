@@ -5,7 +5,7 @@ import { watchUpdates } from './update.js';
 import { createMinimap } from './minimap.js';
 import { findPath } from './path.js';
 import { buildWardrobe, COVERING_HATS } from './wardrobe.js';
-import { buildPlaza, PLAZA_HALF, SEAT_HEIGHT } from './plaza.js';
+import { buildPlaza, PLAZA_HALF, SEAT_HEIGHT, palette } from './plaza.js';
 import { OPTIONS, pack, unpack, loadLook } from './avatar.js';
 import { setupAvatarEditor } from './avatar-editor.js';
 
@@ -77,10 +77,10 @@ function mesh(geometry, color, x, y, z, parent = scene) {
 const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 
 // 바닥과 길
-const ground = mesh(box(HALF * 2, 1, HALF * 2), 0x8fce6a, 0, -0.5, 0);
+const ground = mesh(box(HALF * 2, 1, HALF * 2), palette.ground, 0, -0.5, 0);
 ground.castShadow = false;
-mesh(box(HALF * 2, 0.04, 4), 0xd9c29a, 0, 0.02, 0).castShadow = false;
-mesh(box(4, 0.04, HALF * 2), 0xd9c29a, 0, 0.03, 0).castShadow = false;
+mesh(box(HALF * 2, 0.04, 4), palette.road, 0, 0.02, 0).castShadow = false;
+mesh(box(4, 0.04, HALF * 2), palette.road, 0, 0.03, 0).castShadow = false;
 
 // 충돌 영역: 원(나무)과 사각형(집, 연못)
 const circles = [];
@@ -94,6 +94,7 @@ function house(x, z, wall, roof, facing) {
   mesh(box(6, 3.2, 5), wall, 0, 1.6, 0, g);
   const top = mesh(new THREE.ConeGeometry(4.6, 2.4, 4), roof, 0, 4.4, 0, g);
   top.rotation.y = Math.PI / 4;
+  if (palette.snow) mesh(new THREE.ConeGeometry(2.9, 1.5, 4), palette.snow, 0, 4.92, 0, g).rotation.y = Math.PI / 4;
   mesh(box(1.2, 2, 0.15), 0x8a5a3b, 0, 1, 2.55, g);
   mesh(box(1, 1, 0.12), 0xbfe6ff, -2, 1.8, 2.55, g);
   mesh(box(1, 1, 0.12), 0xbfe6ff, 2, 1.8, 2.55, g);
@@ -109,8 +110,9 @@ house(24, 24, 0xe7f5cf, 0xe09a3e, -Math.PI / 2);
 
 function tree(x, z, s = 1) {
   mesh(new THREE.CylinderGeometry(0.25 * s, 0.35 * s, 1.4 * s, 6), 0x8a5a3b, x, 0.7 * s, z);
-  mesh(new THREE.IcosahedronGeometry(1.2 * s, 0), 0x4fa35a, x, 2.2 * s, z);
-  mesh(new THREE.IcosahedronGeometry(0.8 * s, 0), 0x66bb6a, x, 3.2 * s, z);
+  mesh(new THREE.IcosahedronGeometry(1.2 * s, 0), palette.leaves[0], x, 2.2 * s, z);
+  mesh(new THREE.IcosahedronGeometry(0.8 * s, 0), palette.leaves[1], x, 3.2 * s, z);
+  if (palette.snow) mesh(new THREE.IcosahedronGeometry(0.6 * s, 0), palette.snow, x, 3.8 * s, z).scale.y = 0.6;
   circles.push({ x, z, r: 0.45 * s });
 }
 
@@ -120,15 +122,15 @@ function tree(x, z, s = 1) {
 ].forEach(([x, z], i) => tree(x, z, 0.85 + (i % 3) * 0.2));
 
 // 연못
-const pond = mesh(new THREE.CylinderGeometry(3.5, 3.5, 0.1, 10), 0x6cc4e8, 10, 0.05, -24);
+const pond = mesh(new THREE.CylinderGeometry(3.5, 3.5, 0.1, 10), palette.pond, 10, 0.05, -24);
 pond.castShadow = false;
 circles.push({ x: 10, z: -24, r: 3.5 });
 
 // 꽃 (충돌 없음)
-for (let i = 0; i < 140; i++) {
+for (let i = 0; i < (palette.flowers ? 140 : 0); i++) {
   const x = ((i * 37.7) % (HALF * 2 - 4)) - HALF + 2;
   const z = ((i * 91.3) % (HALF * 2 - 4)) - HALF + 2;
-  if (Math.abs(x) < 3 || Math.abs(z) < 3 || Math.max(Math.abs(x), Math.abs(z)) < PLAZA_HALF + 1) continue;
+  if (Math.abs(x) < 3 || Math.abs(z) < 3 || Math.hypot(x, z) < PLAZA_HALF + 1) continue;
   mesh(new THREE.OctahedronGeometry(0.14), [0xffffff, 0xffd54f, 0xff8fab][i % 3], x, 0.14, z);
 }
 

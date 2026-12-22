@@ -33,3 +33,7 @@ python -m http.server 8000
 2. Authentication > 설정 > 승인된 도메인에 `localhost`, `hyy6252-creator.github.io` 추가
 3. Realtime Database 만들기, 규칙 탭에 `database.rules.json` 내용 게시
 4. 프로젝트 설정 > 내 앱에서 웹 앱을 추가하고 `firebaseConfig` 를 `firebase-config.js` 에 입력
+
+## 계절 광장
+
+광장의 내용은 계절 파일(`winter.js`)에 있어요. 다른 계절은 같은 모양(`palette`, `paintFloor`, `build`)의 파일을 만들고 `plaza.js` 의 `import * as season` 한 줄과 `update.js` 의 파일 목록을 바꾸면 됩니다.
