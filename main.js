@@ -82,31 +82,9 @@ ground.castShadow = false;
 mesh(box(HALF * 2, 0.04, 4), palette.road, 0, 0.02, 0).castShadow = false;
 mesh(box(4, 0.04, HALF * 2), palette.road, 0, 0.03, 0).castShadow = false;
 
-// 충돌 영역: 원(나무)과 사각형(집, 연못)
+// 충돌 영역: 원(나무, 연못)과 사각형(가구)
 const circles = [];
 const rects = [];
-
-function house(x, z, wall, roof, facing) {
-  const g = new THREE.Group();
-  g.position.set(x, 0, z);
-  g.rotation.y = facing;
-  scene.add(g);
-  mesh(box(6, 3.2, 5), wall, 0, 1.6, 0, g);
-  const top = mesh(new THREE.ConeGeometry(4.6, 2.4, 4), roof, 0, 4.4, 0, g);
-  top.rotation.y = Math.PI / 4;
-  if (palette.snow) mesh(new THREE.ConeGeometry(2.9, 1.5, 4), palette.snow, 0, 4.92, 0, g).rotation.y = Math.PI / 4;
-  mesh(box(1.2, 2, 0.15), 0x8a5a3b, 0, 1, 2.55, g);
-  mesh(box(1, 1, 0.12), 0xbfe6ff, -2, 1.8, 2.55, g);
-  mesh(box(1, 1, 0.12), 0xbfe6ff, 2, 1.8, 2.55, g);
-  // facing은 90도 단위만 사용
-  const sideways = Math.abs(Math.sin(facing)) > 0.5;
-  rects.push({ x, z, hw: sideways ? 2.6 : 3.1, hd: sideways ? 3.1 : 2.6 });
-}
-
-house(-24, -24, 0xffe3b3, 0xe4695e, 0);
-house(24, -24, 0xd5ecff, 0x5b7fc7, 0);
-house(-24, 24, 0xf6d5ea, 0x8c6bb1, Math.PI);
-house(24, 24, 0xe7f5cf, 0xe09a3e, -Math.PI / 2);
 
 function tree(x, z, s = 1) {
   mesh(new THREE.CylinderGeometry(0.25 * s, 0.35 * s, 1.4 * s, 6), 0x8a5a3b, x, 0.7 * s, z);
@@ -117,14 +95,16 @@ function tree(x, z, s = 1) {
 }
 
 [
-  [-28, -10], [-28, 4], [-25, 12], [-12, -26], [-4, -23], [-17, -22], [27, -9], [25, 5], [28, 13],
-  [-12, 25], [4, 23], [13, 27], [-22, -7], [22, 7], [-6, -28], [6, 25], [-22, 9], [22, -8],
+  [-24, -24], [-27, -18], [-18, -27], [-28, -27],
+  [-24, 24], [-27, 18], [-18, 27], [-28, 27],
+  [24, 24], [27, 18], [18, 27], [28, 27],
+  [28, -16], [15, -27],
 ].forEach(([x, z], i) => tree(x, z, 0.85 + (i % 3) * 0.2));
 
 // 연못
-const pond = mesh(new THREE.CylinderGeometry(3.5, 3.5, 0.1, 10), palette.pond, 10, 0.05, -24);
+const pond = mesh(new THREE.CylinderGeometry(3.5, 3.5, 0.1, 10), palette.pond, 23, 0.05, -23);
 pond.castShadow = false;
-circles.push({ x: 10, z: -24, r: 3.5 });
+circles.push({ x: 23, z: -23, r: 3.5 });
 
 // 꽃 (충돌 없음)
 for (let i = 0; i < (palette.flowers ? 140 : 0); i++) {
@@ -332,7 +312,6 @@ let pendingSeat = null; // 걸어가서 앉으려는 자리
 
 function teleport(x, z) {
   player.position.set(x, 0, z);
-  following = true;
 }
 
 function sitOn(spot) {
@@ -361,6 +340,12 @@ sitButton.addEventListener('click', () => {
 });
 // 편집기를 열 때 누르고 있던 키는 잊는다
 document.getElementById('avatar-button').addEventListener('click', () => keys.clear());
+const followButton = document.getElementById('follow-button');
+followButton.addEventListener('click', () => {
+  following = true;
+  followButton.blur(); // 스페이스바(점프)가 버튼에 먹히지 않게
+});
+
 document.getElementById('jump-button').addEventListener('click', (e) => {
   jump();
   e.currentTarget.blur();
@@ -539,13 +524,12 @@ scene.add(marker);
 // 입력
 const keys = new Set();
 let target = null; // 지금 향하는 경유점
-let following = true; // 화면을 끌면 꺼지고, 캐릭터가 움직이면 다시 따라간다
+let following = true; // 화면을 끌면 꺼지고, 방향키로 움직이거나 '내 위치'를 누르면 다시 따라간다
 let path = []; // 그다음 경유점들
 
 // 장애물을 돌아서 (x, z) 까지 걸어간다
 function walkTo(x, z) {
   if (me.sitting) setSitting(false);
-  following = true;
   path = findPath(player.position, { x, z }, blocked, HALF);
   const goal = path.length ? path[path.length - 1] : { x, z };
   marker.position.set(goal.x, 0.12, goal.z);
@@ -730,9 +714,10 @@ function update(dt) {
 
   animate(me, moving, dt, speed);
 
-  if (moving) following = true;
+  if (moving && (f || s)) following = true; // 방향키로 걸을 때는 캐릭터를 놓치지 않게
+  followButton.hidden = following;
   if (following) {
-    // 걸은 만큼 함께 움직이고, 끌어 둔 만큼은 부드럽게 돌아온다
+    // 걸은 만큼 함께 움직이고, 돌아올 때는 부드럽게 돌아온다
     const back = new THREE.Vector3(player.position.x, 1.2, player.position.z)
       .sub(controls.target).sub(delta).multiplyScalar(1 - Math.exp(-8 * dt)).add(delta);
     camera.position.add(back);

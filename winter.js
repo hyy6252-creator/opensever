@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { buildTree, canvasTexture, haloTexture } from './tree.js';
 
 const TAU = Math.PI * 2;
-const SPOT = 9.5; // 네 구역 중심의 거리
+const SPOT = 14; // 네 구역 중심의 거리
 
 // 마을 전체에 쓰는 계절 색
 export const palette = {
@@ -26,9 +26,9 @@ export function paintFloor(ctx, px, unit, radius) {
   };
   disc(0, 0, radius, '#e3edf5');
   // 눈밭의 얼룩
-  for (let i = 0; i < 700; i++) {
+  for (let i = 0; i < 1400; i++) {
     const angle = i * 2.399;
-    const r = radius * Math.sqrt((i + 0.5) / 700) * 0.97;
+    const r = radius * Math.sqrt((i + 0.5) / 1400) * 0.97;
     disc(Math.sin(angle) * r, Math.cos(angle) * r, 0.12 + (i % 5) * 0.08, i % 3 ? '#edf4fa' : '#d8e6f1');
   }
   // 눈을 쓸어 낸 돌길: 트리 둘레와 네 구역으로
@@ -38,7 +38,7 @@ export function paintFloor(ctx, px, unit, radius) {
     for (let i = 0; i < count; i++) cobble(Math.sin((i / count) * TAU + r) * r, Math.cos((i / count) * TAU + r) * r, i);
   }
   for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 12; i++) {
       for (const side of [-0.55, 0, 0.55]) {
         const d = 4.9 + i * 0.55;
         cobble(sx * (d + side * 0.7), sz * (d - side * 0.7), i + Math.round(side * 3) + 3);
@@ -93,7 +93,18 @@ export function build(kit) {
   bench(0, -8, 0);
   bench(-8, 0, Math.PI / 2);
   bench(8, 0, -Math.PI / 2);
-  for (const [x, z] of [[-3.4, -12.5], [3.4, -12.5], [-12.5, 3.4], [12.5, -3.4], [3.4, 12.5], [-3.4, 12.5]]) lamp(x, z);
+  for (const [x, z] of [[-3.4, -12.5], [3.4, -12.5], [-12.5, 3.4], [12.5, -3.4], [3.4, 12.5], [-3.4, 12.5], [-4, -20], [4, -20], [-20, 4], [20, -4], [4, 20], [-4, 20]]) lamp(x, z);
+
+  // 넓은 광장의 빈 곳: 길 양옆의 나무 무리와 벤치
+  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    for (const [a, b, s] of [[5.5, 22.5, 1.3], [8, 23, 0.9]]) {
+      pine(sx * a, sz * b, s);
+      pine(sx * b, sz * a, s);
+    }
+  }
+  bench(0, -21.5, 0);
+  bench(-21.5, 0, Math.PI / 2);
+  bench(21.5, 0, -Math.PI / 2);
 
   // ───── 모닥불 쉼터 ─────
   {
@@ -327,14 +338,14 @@ export function build(kit) {
     const r = radius - 0.5;
     const lights = [0xffd54f, 0xff6b6b, 0x8fd3ff].map((color) => ({ color: new THREE.Color(color), material: new THREE.MeshBasicMaterial({ color }) }));
     const bulb = sphere(0.1);
-    const posts = 24;
+    const posts = 36;
     const at = (i) => [Math.sin(((i + 0.5) / posts) * TAU) * r, Math.cos(((i + 0.5) / posts) * TAU) * r];
     for (let i = 0; i < posts; i++) {
       const [x, z] = at(i);
       soft(cylinder(0.07, 0.09, 2.2, 8), 0x6e4428, x, 1.1, z);
       soft(sphere(0.14), 0xffffff, x, 2.24, z, scene, 0.95);
       solid(x, z, 0.15, '#6e4428');
-      if (i % 6 === 5) continue;
+      if (Math.abs(Math.sin(((i + 1) / posts) * TAU * 2)) < 0.3) continue; // 길이 있는 곳
       const [nx, nz] = at(i + 1);
       for (let k = 1; k < 9; k++) {
         const t = k / 9;

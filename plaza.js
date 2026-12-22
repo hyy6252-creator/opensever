@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as season from './winter.js';
 
-export const PLAZA_HALF = 18; // 둥근 광장의 반지름
+export const PLAZA_HALF = 26; // 둥근 광장의 반지름
 export const SEAT_HEIGHT = 0.55; // 땅에 앉을 때보다 이만큼 높이 앉는다
 export const palette = season.palette;
 
