@@ -9,8 +9,7 @@ export function startChat({ game, db, dbApi, uid, name }) {
   const input = document.getElementById('chat-input');
   const chatRef = dbApi.ref(db, 'chat');
   const myRef = dbApi.ref(db, `chat/${uid}`);
-  let offset = 0;
-  let joinedAt = null;
+  let seen = null; // uid -> 마지막으로 본 말의 시각
   let lastSentAt = 0;
 
   box.hidden = false;
@@ -28,26 +27,25 @@ export function startChat({ game, db, dbApi, uid, name }) {
     log.scrollTop = log.scrollHeight;
   }
 
-  const denied = (e) => {
+  const denied = (action) => (e) => {
     console.error(e);
-    addLine('', '채팅을 쓸 수 없어요. 데이터베이스 규칙을 확인해 주세요.');
+    addLine('', `채팅을 ${action} 수 없어요. (${e.code || e.message})`);
   };
 
-  const receive = (snapshot) => {
-    const message = snapshot.val();
-    // 내 말은 보낼 때 표시하고, 접속 전에 한 말은 보여주지 않는다
-    if (snapshot.key === uid || message.t < joinedAt) return;
-    addLine(message.name, message.text);
-    game.say(snapshot.key, message.text);
-  };
-
-  dbApi.onValue(dbApi.ref(db, '.info/serverTimeOffset'), (snapshot) => {
-    offset = snapshot.val() || 0;
-    if (joinedAt !== null) return;
-    joinedAt = Date.now() + offset;
-    dbApi.onChildAdded(chatRef, receive, denied);
-    dbApi.onChildChanged(chatRef, receive);
-  });
+  // PC 시계에 기대지 않는다: 처음 받은 것은 접속 전의 말로 치고, 그 뒤에 바뀐 것만 보여준다
+  dbApi.onValue(chatRef, (snapshot) => {
+    const messages = snapshot.val() || {};
+    const first = seen === null;
+    seen ??= {};
+    for (const [id, message] of Object.entries(messages)) {
+      if (seen[id] === message.t) continue;
+      seen[id] = message.t;
+      // 내 말은 보낼 때 표시한다
+      if (first || id === uid) continue;
+      addLine(message.name, message.text);
+      game.say(id, message.text);
+    }
+  }, denied('받을'));
   dbApi.onValue(dbApi.ref(db, '.info/connected'), (snapshot) => {
     if (snapshot.val()) dbApi.onDisconnect(myRef).remove().catch(() => {});
   });
@@ -67,7 +65,7 @@ export function startChat({ game, db, dbApi, uid, name }) {
         addLine(name, text);
         game.say(null, text);
       })
-      .catch(denied);
+      .catch(denied('보낼'));
   });
 
   input.addEventListener('focus', () => game.stopMoving());
