@@ -30,7 +30,7 @@
       border: 1px solid #ccc; border-radius: 12px;
     }
     #update {
-      position: fixed; z-index: 1; top: 12px; right: 12px; max-width: 260px; padding: 12px 16px;
+      position: fixed; z-index: 1; top: 12px; left: 50%; transform: translateX(-50%); width: min(260px, 80vw); padding: 12px 16px;
       background: #fff3bf; border-radius: 12px; box-shadow: 0 4px 16px rgba(0, 0, 0, .2);
       font: 14px/1.5 system-ui, sans-serif; color: #333;
     }
@@ -56,6 +56,14 @@
     #avatar button[aria-pressed="true"] { border: 3px solid #222; }
     @media (max-width: 600px) {
       #chat { bottom: 66px; }
+    }
+    #minimap {
+      position: fixed; top: 12px; right: 12px; width: 180px; height: 180px; pointer-events: none;
+      background: rgba(255, 255, 255, .7); border-radius: 14px;
+    }
+    @media (max-width: 600px) {
+      #minimap { width: 120px; height: 120px; }
+      #help { max-width: calc(100vw - 180px); }
     }
     #login {
       position: fixed; inset: 0; display: grid; place-items: center;
@@ -90,6 +98,7 @@
     시점: 드래그로 회전, 휠로 확대
     <div id="status"></div>
   </div>
+  <canvas id="minimap" aria-label="미니맵"></canvas>
   <div id="avatar" hidden><div id="avatar-rows"></div></div>
   <div id="actions">
     <button id="avatar-button" type="button">아바타</button>

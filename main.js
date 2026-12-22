@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { startNet } from './net.js';
 import { watchUpdates } from './update.js';
+import { createMinimap } from './minimap.js';
 import { OPTIONS, pack, unpack, loadLook, setupAvatarPanel } from './avatar.js';
 
 const HALF = 30; // 마을 크기의 절반
@@ -256,6 +257,8 @@ function setRemotePlayers(players) {
       remotes.set(id, remote);
     }
     applyLook(remote, look);
+    remote.name = data.name;
+    remote.color = OPTIONS.shirt.values[look.shirt];
     if (remote.jumps !== jumps) {
       remote.jumps = jumps;
       startJump(remote);
@@ -443,6 +446,7 @@ addEventListener('resize', () => {
 });
 
 controls.target.set(player.position.x, 1.2, player.position.z);
+const drawMinimap = createMinimap({ half: HALF, circles, rects });
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05);
@@ -450,6 +454,13 @@ renderer.setAnimationLoop(() => {
   updateRemotes(dt);
   expireBubbles();
   renderer.render(scene, camera);
+  drawMinimap({
+    angle: controls.getAzimuthalAngle(),
+    me: { x: player.position.x, z: player.position.z, r: player.rotation.y },
+    others: [...remotes.values()].map((remote) => ({
+      x: remote.root.position.x, z: remote.root.position.z, name: remote.name, color: remote.color,
+    })),
+  });
 });
 
 watchUpdates();

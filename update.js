@@ -1,7 +1,7 @@
 // 새 버전이 배포되면 접속 중인 사람에게 알린다.
 // 배포할 때마다 version.json 의 version 값을 바꿔야 알림이 뜬다.
 const CHECK_INTERVAL = 60_000; // ms
-const FILES = ['./', 'index.html', 'main.js', 'net.js', 'chat.js', 'avatar.js', 'update.js', 'firebase-config.js'];
+const FILES = ['./', 'index.html', 'main.js', 'net.js', 'chat.js', 'avatar.js', 'minimap.js', 'update.js', 'firebase-config.js'];
 
 async function fetchVersion() {
   try {
