@@ -199,19 +199,47 @@ function makeCharacter(look, parent = scene) {
   const skirt = [];
   const tube = (top, bottom, height) => new THREE.CylinderGeometry(top, bottom, height, 20);
 
-  male.push(part('shirt', tube(0.31, 0.24, 0.5), 0, 1.07, 0, body));
-  const broad = part('shirt', ball(0.31), 0, 1.31, 0, body);
-  broad.scale.set(1.02, 0.5, 0.8);
-  male.push(broad);
-  female.push(part('shirt', tube(0.2, 0.17, 0.3), 0, 1.17, 0, body));
-  female.push(part('shirt', tube(0.17, 0.28, 0.22), 0, 0.92, 0, body));
-  const slim = part('shirt', ball(0.2), 0, 1.31, 0, body);
-  slim.scale.set(1, 0.6, 0.9);
-  female.push(slim);
+  // 여자 몸과 치마·바지는 옆선 하나를 돌려 만들어 이음매 없이 매끄럽게 한다. 옆선은 아래에서 위로 [반지름, 높이]
+  const turned = (profile) => {
+    const curve = new THREE.SplineCurve(profile.map(([r, y]) => new THREE.Vector2(r, y)));
+    const points = curve.getPoints(32).map((p) => p.set(Math.max(0, p.x), p.y));
+    return new THREE.LatheGeometry(points, 40, Math.PI); // 이음선은 등 뒤에
+  };
+  const fitted = []; // 성별과 하의를 함께 따지는 부품
+  const fit = (gender, bottom, m) => {
+    Object.assign(m.userData, { gender, bottom });
+    fitted.push(m);
+    return m;
+  };
 
-  trousers.push(part('pants', tube(0.29, 0.26, 0.18), 0, 0.76, 0, body));
-  skirt.push(part('pants', tube(0.31, 0.47, 0.4), 0, 0.68, 0, body));
-  part('skin', new THREE.CylinderGeometry(0.1, 0.1, 0.14, 8), 0, 1.45, 0, body);
+  // 넓은 어깨에서 허리로 곧게 좁아지는 상의와 벨트
+  const chest = part('shirt', turned([[0.205, 0.9], [0.214, 0.95], [0.222, 1.02], [0.254, 1.14], [0.284, 1.24], [0.276, 1.32], [0.215, 1.38], [0.11, 1.42], [0, 1.43]]), 0, 0, 0, body);
+  chest.scale.z = 0.74;
+  male.push(chest);
+  const belt = part('pants', tube(0.224, 0.226, 0.055), 0, 0.925, 0, body);
+  belt.scale.z = 0.8;
+  male.push(belt);
+  // 좁은 어깨에서 잘록한 허리를 지나 골반으로 이어지는 상의
+  const torso = part('shirt', turned([[0.15, 0.88], [0.166, 0.94], [0.157, 1.0], [0.175, 1.09], [0.208, 1.19], [0.212, 1.27], [0.175, 1.35], [0.095, 1.4], [0, 1.41]]), 0, 0, 0, body);
+  torso.scale.z = 0.82;
+  female.push(torso);
+
+  fit(0, 0, part('pants', turned([[0, 0.66], [0.14, 0.67], [0.21, 0.73], [0.226, 0.81], [0.223, 0.89], [0.22, 0.94]]), 0, 0, 0, body)).scale.z = 0.74;
+  fit(1, 0, part('pants', turned([[0, 0.66], [0.13, 0.67], [0.198, 0.73], [0.207, 0.81], [0.188, 0.89], [0.168, 0.95]]), 0, 0, 0, body)).scale.z = 0.78;
+  // 아래로 갈수록 퍼지며 잔주름이 지는 치마 (첫 점들은 밑을 막는 안감)
+  const flare = turned([[0, 0.66], [0.37, 0.53], [0.395, 0.55], [0.335, 0.66], [0.265, 0.77], [0.205, 0.87], [0.168, 0.955]]);
+  const spot = flare.attributes.position;
+  for (let i = 0; i < spot.count; i++) {
+    const x = spot.getX(i), y = spot.getY(i), z = spot.getZ(i);
+    const fold = 1 + 0.055 * Math.sin(Math.atan2(x, z) * 10) * THREE.MathUtils.clamp((0.9 - y) / 0.3, 0, 1);
+    spot.setXYZ(i, x * fold, y, z * fold);
+  }
+  flare.computeVertexNormals();
+  fit(1, 1, part('pants', flare, 0, 0, 0, body)).scale.z = 0.88;
+  fit(0, 1, part('pants', flare, 0, 0, 0, body)).scale.set(1.14, 1, 0.92); // 남자 치마는 같은 모양을 조금 넓게
+  female.push(part('pants', tube(0.166, 0.175, 0.055), 0, 0.945, 0, body)); // 허리선
+  female[female.length - 1].scale.z = 0.84;
+  const neck = part('skin', new THREE.CylinderGeometry(0.1, 0.1, 0.14, 12), 0, 1.45, 0, body);
 
   // 머리와 얼굴 (목 위는 head 에 모아 따로 돌린다)
   const head = new THREE.Group();
@@ -235,19 +263,31 @@ function makeCharacter(look, parent = scene) {
     female.push(lash);
   }
 
+  const slimmed = []; // 여자일 때 가늘어지는 팔·목·신발
+  const slim = (m, width, height = m.scale.y, depth = width) => {
+    slimmed.push({ m, man: m.scale.clone(), woman: new THREE.Vector3(width, height, depth) });
+  };
+  slim(neck, 0.78);
   const arms = [-1, 1].map((side) => {
     const shoulder = pivot(side * 0.29, 1.3, body);
     shoulder.rotation.z = side * 0.18;
-    part('shirt', limb(0.085, 0.16), 0, -0.12, 0, shoulder);
-    part('skin', limb(0.07, 0.2), 0, -0.36, 0, shoulder);
-    part('skin', ball(0.095), 0, -0.53, 0, shoulder);
+    slim(part('shirt', limb(0.085, 0.16), 0, -0.12, 0, shoulder), 0.74);
+    slim(part('skin', limb(0.07, 0.2), 0, -0.36, 0, shoulder), 0.78);
+    slim(part('skin', ball(0.095), 0, -0.53, 0, shoulder), 0.8, 0.9);
+    female.push(part('shirt', ball(0.088), 0, -0.05, 0, shoulder)); // 봉긋한 어깨 소매
+    male.push(part('shirt', ball(0.092), 0, -0.045, 0, shoulder)); // 둥근 어깨
     return shoulder;
   });
   const legs = [-0.14, 0.14].map((x) => {
     const hip = pivot(x, 0.75, figure);
-    trousers.push(part('pants', limb(0.11, 0.4), 0, -0.31, 0, hip));
-    skirt.push(part('skin', limb(0.09, 0.42), 0, -0.32, 0, hip));
-    mesh(ball(0.13), 0x3d3d4a, 0, -0.66, 0.05, hip).scale.set(0.95, 0.7, 1.4);
+    fit(0, 0, part('pants', turned([[0, -0.63], [0.094, -0.61], [0.098, -0.45], [0.1, -0.3], [0.113, -0.1], [0.11, 0.02], [0, 0.09]]), 0, 0, 0, hip)).scale.z = 1.2;
+    fit(0, 1, part('skin', turned([[0, -0.66], [0.064, -0.62], [0.086, -0.46], [0.076, -0.33], [0.098, -0.15], [0.102, 0], [0, 0.07]]), 0, 0, 0, hip));
+    // 허벅지에서 발목으로 가늘어지는 다리
+    fit(1, 0, part('pants', turned([[0, -0.63], [0.075, -0.61], [0.082, -0.45], [0.088, -0.3], [0.102, -0.1], [0.099, 0.02], [0, 0.09]]), 0, 0, 0, hip)).scale.z = 1.2;
+    fit(1, 1, part('skin', turned([[0, -0.66], [0.05, -0.62], [0.074, -0.46], [0.062, -0.33], [0.086, -0.15], [0.095, 0], [0, 0.07]]), 0, 0, 0, hip));
+    const shoe = mesh(ball(0.13), 0x3d3d4a, 0, -0.66, 0.05, hip);
+    shoe.scale.set(0.95, 0.7, 1.4);
+    slim(shoe, 0.74, 0.58, 1.08);
     return hip;
   });
 
@@ -258,7 +298,7 @@ function makeCharacter(look, parent = scene) {
   hand.position.x = 0.05; // 얼굴에 가리지 않게 살짝 바깥으로
   const items = buildItems(hand, (color, geometry, x, y, z, parent) => mesh(geometry, color, x, y, z, parent));
 
-  const character = { root, figure, body, head, arms, legs, parts, hats, hair, male, female, trousers, skirt, items, holding: false, walk: 0, air: 0, sitting: false, eyes, phase: Math.random() * 10 };
+  const character = { root, figure, body, head, arms, legs, parts, hats, hair, male, female, fitted, slimmed, items, holding: false, walk: 0, air: 0, sitting: false, eyes, phase: Math.random() * 10 };
   for (const eye of eyes) eye.userData.open = eye.scale.y;
   root.traverse((m) => {
     if (m.isMesh) m.material = softMaterial(m.material.color.getHex());
@@ -281,14 +321,16 @@ function applyLook(character, look) {
   });
   for (const m of character.male) m.visible = look.gender === 0;
   for (const m of character.female) m.visible = look.gender === 1;
-  for (const m of character.trousers) m.visible = look.bottom === 0;
-  for (const m of character.skirt) m.visible = look.bottom === 1;
+  for (const m of character.fitted) m.visible = m.userData.gender === look.gender && m.userData.bottom === look.bottom;
   character.items.forEach((item, i) => { item.visible = i === look.item; });
   character.holding = look.item > 0;
   character.arms[1].rotation.x = character.holding ? HOLD : 0;
   const woman = look.gender === 1;
-  character.arms.forEach((arm, i) => { arm.position.x = (i ? 1 : -1) * (woman ? 0.26 : 0.36); });
-  for (const leg of character.legs) leg.scale.set(woman ? 0.9 : 1.08, 1, woman ? 0.9 : 1.08);
+  character.arms.forEach((arm, i) => { arm.position.x = (i ? 1 : -1) * (woman ? 0.228 : 0.305); });
+  character.legs.forEach((leg, i) => {
+    leg.position.x = (i ? 1 : -1) * (woman ? 0.108 : 0.118);
+  });
+  for (const part of character.slimmed) part.m.scale.copy(woman ? part.woman : part.man);
 }
 
 // 공중에 있으면 다시 점프하지 않는다
