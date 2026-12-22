@@ -113,6 +113,7 @@
     #avatar button[aria-pressed="true"] { border-color: var(--pine); box-shadow: 0 0 0 2px var(--pine); }
     #avatar-footer { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     #avatar #avatar-footer button { padding: 10px; font-weight: 700; }
+    #avatar #avatar-footer #avatar-save { grid-column: 1 / -1; padding: 12px; color: #fff; background: var(--pine); border-color: var(--pine); }
     @media (max-width: 700px) {
       #avatar[open] { grid-template-columns: 1fr; grid-template-rows: auto 34% minmax(0, 1fr); }
     }
@@ -177,6 +178,7 @@
       <div id="avatar-footer">
         <button id="avatar-bare" type="button">전부 벗기</button>
         <button id="avatar-reset" type="button">초기화</button>
+        <button id="avatar-save" type="button">저장</button>
       </div>
     </div>
   </dialog>

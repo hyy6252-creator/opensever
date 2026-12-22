@@ -70,6 +70,13 @@ export async function startNet(game) {
     localStorage.setItem('nickname', name);
     sessionStorage.setItem('nickname', name);
     game.setPaused(false);
+    game.setName(name);
+    // 아바타는 내 계정에도 저장해서 다른 기기에서 로그인해도 같은 모습이 나온다
+    const lookRef = dbApi.ref(db, `looks/${uid}`);
+    game.connectAccount({
+      load: async () => (await dbApi.get(lookRef)).val(),
+      save: (code) => dbApi.set(lookRef, code),
+    });
     overlay.hidden = true;
 
     const playersRef = dbApi.ref(db, 'players');

@@ -13,6 +13,13 @@
         "$other": { ".validate": false }
       }
     },
+    "looks": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.isNumber()"
+      }
+    },
     "chat": {
       ".read": "auth != null",
       "$uid": {

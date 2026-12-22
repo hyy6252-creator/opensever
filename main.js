@@ -394,7 +394,30 @@ let jumpCount = 0;
 const me = makeCharacter(myLook);
 const player = me.root;
 player.position.set(0, 0, 6);
-setupAvatarEditor({ look: myLook, makeCharacter, applyLook, breathe, onChange: () => applyLook(me, myLook) });
+let account = null; // 로그인하면 아바타를 계정에도 저장한다
+// 계정 저장이 안 돼도(규칙 게시 전 등) 이 브라우저에 저장한 모습으로 계속 논다
+const saveToAccount = () => account?.save(pack(myLook, 0)).catch((e) => console.warn('아바타 계정 저장 실패', e));
+
+async function connectAccount(store) {
+  try {
+    const code = await store.load();
+    account = store;
+    if (typeof code !== 'number') return saveToAccount(); // 처음이면 지금 모습을 올려 둔다
+    Object.assign(myLook, unpack(code).look);
+    localStorage.setItem('look', JSON.stringify(myLook));
+    applyLook(me, myLook);
+  } catch (e) {
+    console.warn('아바타 계정 불러오기 실패', e);
+  }
+}
+
+setupAvatarEditor({
+  look: myLook, makeCharacter, applyLook, breathe,
+  onChange: () => {
+    applyLook(me, myLook);
+    saveToAccount();
+  },
+});
 
 function jump() {
   if (paused || !startJump(me)) return;
@@ -888,6 +911,12 @@ watchUpdates();
 
 startNet({
   setPaused: (value) => { paused = value; },
+  connectAccount,
+  // 내 머리 위에도 닉네임을 보여준다
+  setName: (name) => {
+    me.tag = nameTag(name);
+    me.root.add(me.tag);
+  },
   getState: () => ({
     x: player.position.x,
     z: player.position.z,

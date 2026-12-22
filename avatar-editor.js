@@ -52,7 +52,7 @@ export function setupAvatarEditor({ look, makeCharacter, applyLook, breathe, onC
   function thumbnail(key, index) {
     const { renderer, scene, camera, model } = studio.shot;
     const { turn: angle, height, distance, override } = THUMBNAILS[key];
-    applyLook(model, { ...look, ...override, [key]: index });
+    applyLook(model, { ...draft, ...override, [key]: index });
     model.root.rotation.y = angle;
     camera.position.set(0, height + 0.15, distance);
     camera.lookAt(0, height, 0);
@@ -81,13 +81,13 @@ export function setupAvatarEditor({ look, makeCharacter, applyLook, breathe, onC
 
   const resetButton = document.getElementById('avatar-reset');
   const bareButton = document.getElementById('avatar-bare');
-  let opened = null; // 창을 열었을 때의 모습 (초기화하면 여기로 돌아간다)
+  const saveButton = document.getElementById('avatar-save');
+  let draft = null; // 창에서 고르는 중인 모습. 저장을 눌러야 내 캐릭터(look)에 반영된다
+  const changed = () => Object.keys(look).some((key) => draft[key] !== look[key]);
 
   function change(values) {
-    Object.assign(look, values);
-    localStorage.setItem('look', JSON.stringify(look));
-    applyLook(studio.preview.model, look);
-    onChange();
+    Object.assign(draft, values);
+    applyLook(studio.preview.model, draft);
     drawOptions();
   }
 
@@ -96,13 +96,19 @@ export function setupAvatarEditor({ look, makeCharacter, applyLook, breathe, onC
     body.querySelector(`[data-choice="${key}-${index}"]`)?.focus();
   }
 
-  resetButton.addEventListener('click', () => change(opened));
+  resetButton.addEventListener('click', () => change(look)); // 마지막으로 저장한 모습으로
+  saveButton.addEventListener('click', () => {
+    Object.assign(look, draft);
+    localStorage.setItem('look', JSON.stringify(look));
+    onChange();
+    dialog.close();
+  });
   // 옷은 남기고 걸친 것(모자, 손에 든 것)만 벗는다
   bareButton.addEventListener('click', () => change({ hat: NO_HAT, item: 0 }));
 
   function drawOptions() {
-    resetButton.disabled = Object.keys(opened).every((key) => look[key] === opened[key]);
-    bareButton.disabled = look.hat === NO_HAT && look.item === 0;
+    resetButton.disabled = saveButton.disabled = !changed();
+    bareButton.disabled = draft.hat === NO_HAT && draft.item === 0;
     const scroll = body.scrollTop;
     body.replaceChildren(...TABS[tab].keys.map((key) => {
       const { label, values, groups } = OPTIONS[key];
@@ -120,7 +126,7 @@ export function setupAvatarEditor({ look, makeCharacter, applyLook, breathe, onC
           const button = document.createElement('button');
           button.type = 'button';
           button.dataset.choice = `${key}-${i}`;
-          button.ariaPressed = String(look[key] === i);
+          button.ariaPressed = String(draft[key] === i);
           if (THUMBNAILS[key]) {
             const image = document.createElement('img');
             image.src = thumbnail(key, i);
@@ -189,8 +195,8 @@ export function setupAvatarEditor({ look, makeCharacter, applyLook, breathe, onC
   document.getElementById('avatar-button').addEventListener('click', (e) => {
     e.currentTarget.blur();
     studio ??= createStudio();
-    applyLook(studio.preview.model, look);
-    opened = { ...look };
+    draft = { ...look };
+    applyLook(studio.preview.model, draft);
     turn = 0.35;
     dialog.showModal();
     drawOptions();
