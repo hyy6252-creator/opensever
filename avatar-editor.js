@@ -6,13 +6,14 @@ const TABS = [
   { name: '기본', keys: ['gender', 'skin'] },
   { name: '머리', keys: ['hair', 'hairColor'] },
   { name: '모자', keys: ['hat', 'hatColor'] },
-  { name: '옷', keys: ['shirt', 'pants'] },
+  { name: '옷', keys: ['shirt', 'bottom', 'pants'] },
 ];
 const NO_HAT = OPTIONS.hat.values.indexOf('없음');
 
 // 그림으로 고르는 항목: 어느 부분을 어떻게 찍을지
 const THUMBNAILS = {
   gender: { turn: 0.35, height: 1.3, distance: 5.4 },
+  bottom: { turn: 0.35, height: 1.1, distance: 5 },
   hair: { turn: 0.75, height: 1.86, distance: 2.8, override: { hat: NO_HAT } },
   hat: { turn: 0.45, height: 2.02, distance: 2.9 },
 };

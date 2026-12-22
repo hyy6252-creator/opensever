@@ -153,16 +153,30 @@ function makeCharacter(look, parent = scene) {
   const limb = (r, length) => new THREE.CapsuleGeometry(r, length, 4, 10);
   // 고정색 부품 (눈, 볼, 입, 신발, 앞머리)
   const dot = (r, color, x, y, z, sx, sy, sz, parent = body) => {
-    mesh(ball(r), color, x, y, z, parent).scale.set(sx, sy, sz);
+    const m = mesh(ball(r), color, x, y, z, parent);
+    m.scale.set(sx, sy, sz);
+    return m;
   };
 
   // 몸통과 골반
-  part('shirt', new THREE.CylinderGeometry(0.21, 0.29, 0.5, 12), 0, 1.07, 0, body);
-  part('shirt', ball(0.21), 0, 1.3, 0, body).scale.set(1, 0.6, 1);
   const male = [];
   const female = [];
-  male.push(part('pants', new THREE.CylinderGeometry(0.29, 0.26, 0.18, 12), 0, 0.76, 0, body));
-  female.push(part('pants', new THREE.CylinderGeometry(0.31, 0.47, 0.4, 24), 0, 0.68, 0, body));
+  const trousers = [];
+  const skirt = [];
+  const tube = (top, bottom, height) => new THREE.CylinderGeometry(top, bottom, height, 20);
+
+  male.push(part('shirt', tube(0.31, 0.24, 0.5), 0, 1.07, 0, body));
+  const broad = part('shirt', ball(0.31), 0, 1.31, 0, body);
+  broad.scale.set(1.02, 0.5, 0.8);
+  male.push(broad);
+  female.push(part('shirt', tube(0.2, 0.17, 0.3), 0, 1.17, 0, body));
+  female.push(part('shirt', tube(0.17, 0.28, 0.22), 0, 0.92, 0, body));
+  const slim = part('shirt', ball(0.2), 0, 1.31, 0, body);
+  slim.scale.set(1, 0.6, 0.9);
+  female.push(slim);
+
+  trousers.push(part('pants', tube(0.29, 0.26, 0.18), 0, 0.76, 0, body));
+  skirt.push(part('pants', tube(0.31, 0.47, 0.4), 0, 0.68, 0, body));
   part('skin', new THREE.CylinderGeometry(0.1, 0.1, 0.14, 8), 0, 1.45, 0, body);
 
   // 머리와 얼굴
@@ -171,7 +185,10 @@ function makeCharacter(look, parent = scene) {
     part('skin', ball(0.08), side * 0.39, 1.82, 0, body);
     dot(0.055, 0x2b2b33, side * 0.14, 1.83, 0.36, 1, 1.35, 0.6);
     dot(0.02, 0xffffff, side * 0.14 + 0.02, 1.87, 0.394, 1, 1, 0.5);
-    dot(0.06, 0xff9a9a, side * 0.24, 1.72, 0.31, 1.2, 0.7, 0.4);
+    female.push(dot(0.06, 0xff9a9a, side * 0.24, 1.72, 0.31, 1.2, 0.7, 0.4));
+    const brow = mesh(box(0.14, 0.035, 0.03), 0x3a2a1e, side * 0.14, 1.95, 0.37, body);
+    brow.rotation.z = -side * 0.08;
+    male.push(brow);
   }
   dot(0.04, 0xb5524f, 0, 1.69, 0.36, 1.4, 0.6, 0.5);
   // 속눈썹
@@ -191,15 +208,15 @@ function makeCharacter(look, parent = scene) {
   });
   const legs = [-0.14, 0.14].map((x) => {
     const hip = pivot(x, 0.75, figure);
-    male.push(part('pants', limb(0.11, 0.4), 0, -0.31, 0, hip));
-    female.push(part('skin', limb(0.085, 0.42), 0, -0.32, 0, hip));
+    trousers.push(part('pants', limb(0.11, 0.4), 0, -0.31, 0, hip));
+    skirt.push(part('skin', limb(0.09, 0.42), 0, -0.32, 0, hip));
     mesh(ball(0.13), 0x3d3d4a, 0, -0.66, 0.05, hip).scale.set(0.95, 0.7, 1.4);
     return hip;
   });
 
   const { hair, hats } = buildWardrobe(body, part);
 
-  const character = { root, figure, body, arms, legs, parts, hats, hair, male, female, walk: 0, air: 0, sitting: false };
+  const character = { root, figure, body, arms, legs, parts, hats, hair, male, female, trousers, skirt, walk: 0, air: 0, sitting: false };
   root.traverse((m) => {
     if (m.isMesh) m.material = softMaterial(m.material.color.getHex());
   });
@@ -218,6 +235,11 @@ function applyLook(character, look) {
   });
   for (const m of character.male) m.visible = look.gender === 0;
   for (const m of character.female) m.visible = look.gender === 1;
+  for (const m of character.trousers) m.visible = look.bottom === 0;
+  for (const m of character.skirt) m.visible = look.bottom === 1;
+  const woman = look.gender === 1;
+  character.arms.forEach((arm, i) => { arm.position.x = (i ? 1 : -1) * (woman ? 0.26 : 0.36); });
+  for (const leg of character.legs) leg.scale.set(woman ? 0.9 : 1.08, 1, woman ? 0.9 : 1.08);
 }
 
 // 공중에 있으면 다시 점프하지 않는다
@@ -359,21 +381,41 @@ function setRemotePlayers(players) {
 // 말풍선
 const BUBBLE_MS = 5000;
 
+// 띄어쓰기에서 줄을 바꾸고(keep-all), 한 단어가 너무 길 때만 글자 단위로 자른다
+function wrapText(ctx, text, maxWidth) {
+  const fits = (s) => ctx.measureText(s).width <= maxWidth;
+  const lines = [];
+  let line = '';
+  for (const word of text.split(/\s+/)) {
+    const joined = line ? `${line} ${word}` : word;
+    if (fits(joined)) {
+      line = joined;
+      continue;
+    }
+    if (line) lines.push(line);
+    line = '';
+    for (const ch of word) {
+      if (line && !fits(line + ch)) {
+        lines.push(line);
+        line = '';
+      }
+      line += ch;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
 function bubbleSprite(text) {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
   const font = '600 30px system-ui, sans-serif';
   ctx.font = font;
-  const lines = [''];
-  for (const ch of text) {
-    const last = lines.length - 1;
-    if (lines[last] && ctx.measureText(lines[last] + ch).width > 360) lines.push(ch);
-    else lines[last] += ch;
-  }
+  const lines = wrapText(ctx, text, 360);
   canvas.width = Math.ceil(Math.max(...lines.map((l) => ctx.measureText(l).width))) + 40;
   canvas.height = lines.length * 40 + 24;
   // 캔버스 크기를 바꾸면 그리기 설정이 초기화된다
-  ctx.fillStyle = '#fff';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
   ctx.beginPath();
   ctx.roundRect(0, 0, canvas.width, canvas.height, 24);
   ctx.fill();
