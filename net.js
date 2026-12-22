@@ -3,7 +3,7 @@ import { firebaseConfig } from './firebase-config.js';
 import { startChat } from './chat.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/12.7.0';
-const SEND_INTERVAL = 100; // ms
+const SEND_INTERVAL = 150; // ms. 받는 쪽이 사이를 이어 그린다
 
 const $ = (id) => document.getElementById(id);
 

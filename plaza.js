@@ -38,7 +38,7 @@ export function buildPlaza({ scene, mesh, box, circles, rects, label }) {
     parent.add(m);
     return m;
   };
-  const round = (w, h, d, r = 0.05) => new RoundedBoxGeometry(w, h, d, 3, r);
+  const round = (w, h, d, r = 0.05) => new RoundedBoxGeometry(w, h, d, 2, r);
   const floor = new THREE.Mesh(
     new THREE.CircleGeometry(PLAZA_HALF, 96),
     new THREE.MeshStandardMaterial({ map: floorTexture() }),
@@ -49,8 +49,10 @@ export function buildPlaza({ scene, mesh, box, circles, rects, label }) {
   scene.add(floor);
 
   // 스스로 빛나는 것처럼 보이는 부품 (전구, 화면)
+  const lights = new Map();
   const glow = (geometry, color, x, y, z, parent = scene) => {
-    const m = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color }));
+    if (!lights.has(color)) lights.set(color, new THREE.MeshBasicMaterial({ color }));
+    const m = new THREE.Mesh(geometry, lights.get(color));
     m.position.set(x, y, z);
     parent.add(m);
     return m;

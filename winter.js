@@ -120,6 +120,7 @@ export function build(kit) {
     }
     const flames = [[0, 0, 1.3, 0.34, 0xff7a1a], [0.22, 0.1, 0.9, 0.24, 0xff9d24], [-0.2, -0.06, 1, 0.24, 0xff6a14], [0.05, 0.24, 0.7, 0.18, 0xffe066], [-0.06, -0.2, 0.6, 0.16, 0xffe066]]
       .map(([dx, dz, h, r, color]) => ({ h, flame: glow(new THREE.ConeGeometry(r, h, 8), color, cx + dx, 0.3 + h / 2, cz + dz) }));
+    flames.forEach(({ flame }) => { flame.userData.dynamic = true; });
     const warmth = sprite(halo('255, 150, 60'), 4.5, cx, 1, cz);
     const sparks = Array.from({ length: 12 }, () => sprite(halo('255, 200, 80'), 0.18, cx, 1, cz));
     solid(cx, cz, 0.9, '#ff7a1a');
@@ -155,6 +156,7 @@ export function build(kit) {
       const mallow = new THREE.Group();
       mallow.position.set(0, 1.39, 0.43);
       mallow.rotation.x = tilt;
+      mallow.userData.dynamic = true;
       g.add(mallow);
       soft(cylinder(0.18, 0.18, 0.3, 16), i % 2 ? 0xffd9e4 : 0xfff6ea, 0, 0, 0, mallow, 0.9);
       soft(cylinder(0.185, 0.185, 0.1, 16), i % 2 ? 0xe9a97c : 0xd99a55, 0, 0.11, 0, mallow, 0.7); // 노릇하게 익은 끝
@@ -219,6 +221,7 @@ export function build(kit) {
     // 빙글빙글 타는 펭귄
     const penguins = [0, 1, 2].map((i) => {
       const g = new THREE.Group();
+      g.userData.dynamic = true;
       scene.add(g);
       soft(sphere(0.36), 0x27313f, 0, 0.55, 0, g).scale.y = 1.3;
       soft(sphere(0.29), 0xffffff, 0, 0.5, 0.13, g).scale.y = 1.25;
@@ -396,7 +399,7 @@ export function build(kit) {
 
   // ───── 내리는 눈 ─────
   {
-    const count = 900;
+    const count = 500;
     const positions = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
       positions.set([((i * 37.71) % 60) - 30, (i * 0.617) % 14, ((i * 91.33) % 60) - 30], i * 3);

@@ -125,6 +125,7 @@ export function buildTree({ scene, mesh, soft, glow, place, round, box, cylinder
     new THREE.MeshBasicMaterial({ color: 0xf0a81e }),
   ]);
   star.position.set(0, 7.35, 0);
+  star.userData.dynamic = true;
   star.rotation.y = Math.PI / 4; // 카메라를 바라본다
   scene.add(star);
   const starHalo = halo(new THREE.SpriteMaterial({

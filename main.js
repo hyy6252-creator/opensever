@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { startNet } from './net.js';
+import { mergeStatic } from './optimize.js';
 import { watchUpdates } from './update.js';
 import { createMinimap } from './minimap.js';
 import { findPath } from './path.js';
@@ -13,7 +14,7 @@ const HALF = 30; // 마을 크기의 절반
 const PLAYER_RADIUS = 0.45;
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); // 고해상도 화면에서 그릴 점의 수를 절반 가까이 줄인다
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 document.body.appendChild(renderer.domElement);
@@ -45,7 +46,7 @@ scene.add(new THREE.HemisphereLight(0xffffff, 0x88aa66, 1.4));
 const sun = new THREE.DirectionalLight(0xfff2d6, 1.8);
 sun.position.set(20, 30, 10);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.setScalar(matchMedia('(pointer: coarse)').matches ? 1024 : 2048); // 휴대폰은 그림자를 가볍게
 Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, far: 100 });
 scene.add(sun);
 
@@ -79,6 +80,7 @@ const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 // 바닥과 길
 const ground = mesh(box(HALF * 2, 1, HALF * 2), palette.ground, 0, -0.5, 0);
 ground.castShadow = false;
+ground.userData.dynamic = true; // 누른 곳을 찾는 데 쓰므로 합치지 않는다
 mesh(box(HALF * 2, 0.04, 4), palette.road, 0, 0.02, 0).castShadow = false;
 mesh(box(4, 0.04, HALF * 2), palette.road, 0, 0.03, 0).castShadow = false;
 
@@ -121,6 +123,7 @@ const SIT_DROP = 0.58;
 
 function makeCharacter(look, parent = scene) {
   const root = new THREE.Group();
+  root.userData.dynamic = true;
   parent.add(root);
   // 점프는 figure 만 띄워서 이름표와 카메라는 흔들리지 않게 한다
   const figure = new THREE.Group();
@@ -505,8 +508,8 @@ function expireBubbles() {
 function updateRemotes(dt) {
   for (const remote of remotes.values()) {
     const moving = remote.root.position.distanceTo(remote.goal) > 0.05;
-    // 0.1초마다 받는 위치 사이를 부드럽게 따라간다
-    remote.root.position.lerp(remote.goal, 1 - Math.exp(-12 * dt));
+    // 0.15초마다 받는 위치 사이를 부드럽게 따라간다
+    remote.root.position.lerp(remote.goal, 1 - Math.exp(-8 * dt));
     remote.root.rotation.y = remote.heading;
     animate(remote, moving, dt, 5);
   }
@@ -519,6 +522,7 @@ const marker = new THREE.Mesh(
 );
 marker.rotation.x = -Math.PI / 2;
 marker.visible = false;
+marker.userData.dynamic = true;
 scene.add(marker);
 
 // 입력
@@ -770,20 +774,34 @@ const { seats, seatObjects, animate: animatePlaza } = buildPlaza({ scene, mesh, 
 
 const drawMinimap = createMinimap({ half: HALF, plaza: PLAZA_HALF, circles, rects });
 const clock = new THREE.Clock();
-renderer.setAnimationLoop(() => {
+mergeStatic(scene);
+
+// 걷거나 화면이 움직일 때는 매 프레임, 가만히 있을 때는 초당 30번만 그려 전력을 아낀다
+const IDLE_FRAME_MS = 1000 / 30;
+const moving = () => renderer.domElement.classList.contains('dragging')
+  || target !== null || keys.size > 0 || me.air > 0
+  || (following && Math.hypot(controls.target.x - player.position.x, controls.target.z - player.position.z) > 0.05)
+  || [...remotes.values()].some((r) => r.air > 0 || r.root.position.distanceTo(r.goal) > 0.05);
+let lastFrame = 0;
+let frame = 0;
+renderer.setAnimationLoop((now) => {
+  if (!moving() && now - lastFrame < IDLE_FRAME_MS - 4) return;
+  lastFrame = now;
   const dt = Math.min(clock.getDelta(), 0.05);
   update(dt);
   updateRemotes(dt);
   expireBubbles();
   animatePlaza(clock.elapsedTime);
   renderer.render(scene, camera);
-  drawMinimap({
-    angle: controls.getAzimuthalAngle(),
-    me: { x: player.position.x, z: player.position.z, r: player.rotation.y },
-    others: [...remotes.values()].map((remote) => ({
-      x: remote.root.position.x, z: remote.root.position.z, name: remote.name, color: remote.color,
-    })),
-  });
+  if (frame++ % 4 === 0) { // 미니맵은 가끔만 그려도 된다
+    drawMinimap({
+      angle: controls.getAzimuthalAngle(),
+      me: { x: player.position.x, z: player.position.z, r: player.rotation.y },
+      others: [...remotes.values()].map((remote) => ({
+        x: remote.root.position.x, z: remote.root.position.z, name: remote.name, color: remote.color,
+      })),
+    });
+  }
 });
 
 watchUpdates();
