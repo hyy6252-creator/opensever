@@ -9,6 +9,8 @@
     html, body { margin: 0; height: 100%; overflow: hidden; background: #a8dcf0; }
     body { word-break: keep-all; overflow-wrap: anywhere; }
     canvas { display: block; touch-action: none; }
+    body > canvas:not(#minimap) { cursor: grab; }
+    body > canvas:not(#minimap):active { cursor: grabbing; }
     #help {
       position: fixed; left: 12px; top: 12px; padding: 10px 14px;
       background: rgba(255, 255, 255, .85); border-radius: 12px;
@@ -109,7 +111,8 @@
     <b>몽글 마을</b><br>
     이동: WASD / 방향키, 또는 바닥 클릭<br>
     달리기: Shift · 점프: Space · 앉기: C<br>
-    확대·축소: 마우스 휠 또는 두 손가락
+    벤치·소파·의자를 누르면 앉아요<br>
+    화면 옮기기: 끌기 · 확대·축소: 휠 또는 두 손가락
     <div id="status"></div>
   </div>
   <canvas id="minimap" aria-label="미니맵"></canvas>

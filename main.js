@@ -3,7 +3,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { startNet } from './net.js';
 import { watchUpdates } from './update.js';
 import { createMinimap } from './minimap.js';
+import { findPath } from './path.js';
 import { buildWardrobe, COVERING_HATS } from './wardrobe.js';
+import { buildPlaza, PLAZA_HALF, SEAT_HEIGHT } from './plaza.js';
 import { OPTIONS, pack, unpack, loadLook } from './avatar.js';
 import { setupAvatarEditor } from './avatar-editor.js';
 
@@ -27,11 +29,13 @@ const VIEW_TURN = Math.PI / 4; // 마을을 대각선으로 본다
 camera.position.set(
   VIEW_DISTANCE * Math.cos(VIEW_TILT) * Math.sin(VIEW_TURN),
   1.2 + VIEW_DISTANCE * Math.sin(VIEW_TILT),
-  2 + VIEW_DISTANCE * Math.cos(VIEW_TILT) * Math.cos(VIEW_TURN),
+  6 + VIEW_DISTANCE * Math.cos(VIEW_TILT) * Math.cos(VIEW_TURN),
 );
 
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.enablePan = false;
+controls.screenSpacePanning = false; // 땅을 따라 옮긴다
+controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN };
 controls.enableRotate = false; // 확대·축소만 된다
 controls.enableDamping = true;
 controls.minDistance = 28;
@@ -98,10 +102,10 @@ function house(x, z, wall, roof, facing) {
   rects.push({ x, z, hw: sideways ? 2.6 : 3.1, hd: sideways ? 3.1 : 2.6 });
 }
 
-house(-11, -10, 0xffe3b3, 0xe4695e, 0);
-house(11, -10, 0xd5ecff, 0x5b7fc7, 0);
-house(-11, 10, 0xf6d5ea, 0x8c6bb1, Math.PI);
-house(13, 11, 0xe7f5cf, 0xe09a3e, -Math.PI / 2);
+house(-21, -20, 0xffe3b3, 0xe4695e, 0);
+house(21, -20, 0xd5ecff, 0x5b7fc7, 0);
+house(-21, 20, 0xf6d5ea, 0x8c6bb1, Math.PI);
+house(22, 20, 0xe7f5cf, 0xe09a3e, -Math.PI / 2);
 
 function tree(x, z, s = 1) {
   mesh(new THREE.CylinderGeometry(0.25 * s, 0.35 * s, 1.4 * s, 6), 0x8a5a3b, x, 0.7 * s, z);
@@ -111,8 +115,8 @@ function tree(x, z, s = 1) {
 }
 
 [
-  [-22, -20], [-18, -5], [-24, 6], [-20, 20], [-7, 20], [-5, -21], [6, -19], [20, -21],
-  [24, -7], [21, 5], [23, 22], [6, 22], [-26, -12], [16, -3], [-17, 4], [4, 9],
+  [-27, -10], [-27, 4], [-26, 12], [-13, -26], [-3, -23], [3, -26], [27, -9], [26, 5],
+  [27, 12], [-11, 24], [4, 22], [13, 27], [-18, -6], [18, 6], [-6, -20], [6, 19], [-19, 8], [19, -8],
 ].forEach(([x, z], i) => tree(x, z, 0.85 + (i % 3) * 0.2));
 
 // 연못
@@ -124,7 +128,7 @@ circles.push({ x: 9, z: -21, r: 3.5 });
 for (let i = 0; i < 140; i++) {
   const x = ((i * 37.7) % (HALF * 2 - 4)) - HALF + 2;
   const z = ((i * 91.3) % (HALF * 2 - 4)) - HALF + 2;
-  if (Math.abs(x) < 3 || Math.abs(z) < 3) continue;
+  if (Math.abs(x) < 3 || Math.abs(z) < 3 || Math.max(Math.abs(x), Math.abs(z)) < PLAZA_HALF + 1) continue;
   mesh(new THREE.OctahedronGeometry(0.14), [0xffffff, 0xffd54f, 0xff8fab][i % 3], x, 0.14, z);
 }
 
@@ -271,20 +275,23 @@ function animate(character, moving, dt, speed) {
   const sitting = character.sitting && !moving && !jumping;
   if (sitting) {
     // 엉덩이를 땅에 내리고 다리를 앞으로 뻗는다
-    character.figure.position.y = -SIT_DROP;
+    const { x, z } = character.root.position;
+    const onSeat = seats.some((seat) => Math.hypot(x - seat.x, z - seat.z) < 0.3);
+    character.figure.position.y = (onSeat ? SEAT_HEIGHT : 0) - SIT_DROP;
     character.body.position.y = 0;
-    for (const leg of character.legs) leg.rotation.x = -Math.PI / 2;
+    for (const leg of character.legs) leg.rotation.x = onSeat ? -1.3 : -Math.PI / 2;
     for (const arm of character.arms) arm.rotation.x = -0.45;
   }
-  if (character.tag) character.tag.position.y = LABEL_Y - (sitting ? SIT_DROP : 0);
-  if (character.bubble) character.bubble.position.y = LABEL_Y - (sitting ? SIT_DROP : 0);
+  const labelY = LABEL_Y + (sitting ? character.figure.position.y : 0);
+  if (character.tag) character.tag.position.y = labelY;
+  if (character.bubble) character.bubble.position.y = labelY;
 }
 
 const myLook = loadLook();
 let jumpCount = 0;
 const me = makeCharacter(myLook);
 const player = me.root;
-player.position.set(0, 0, 2);
+player.position.set(0, 0, 6);
 setupAvatarEditor({ look: myLook, makeCharacter, applyLook, onChange: () => applyLook(me, myLook) });
 
 function jump() {
@@ -293,7 +300,28 @@ function jump() {
   jumpCount += 1;
 }
 const sitButton = document.getElementById('sit-button');
+let seat = null; // 내가 앉아 있는 가구 자리
+let pendingSeat = null; // 걸어가서 앉으려는 자리
+
+function teleport(x, z) {
+  player.position.set(x, 0, z);
+  following = true;
+}
+
+function sitOn(spot) {
+  pendingSeat = null;
+  target = null;
+  teleport(spot.x, spot.z);
+  player.rotation.y = spot.heading;
+  seat = spot;
+  setSitting(true);
+}
+
 function setSitting(value) {
+  if (!value && seat) {
+    teleport(seat.front.x, seat.front.z); // 가구 앞으로 내려온다
+    seat = null;
+  }
   me.sitting = value;
   sitButton.textContent = value ? '일어서기' : '앉기';
 }
@@ -483,7 +511,21 @@ scene.add(marker);
 
 // 입력
 const keys = new Set();
-let target = null;
+let target = null; // 지금 향하는 경유점
+let following = true; // 화면을 끌면 꺼지고, 캐릭터가 움직이면 다시 따라간다
+let path = []; // 그다음 경유점들
+
+// 장애물을 돌아서 (x, z) 까지 걸어간다
+function walkTo(x, z) {
+  if (me.sitting) setSitting(false);
+  following = true;
+  path = findPath(player.position, { x, z }, blocked, HALF);
+  const goal = path.length ? path[path.length - 1] : { x, z };
+  marker.position.set(goal.x, 0.12, goal.z);
+  const next = path.shift();
+  target = next ? new THREE.Vector3(next.x, 0, next.z) : null;
+  marker.visible = target !== null;
+}
 let paused = false; // 로그인 화면이 떠 있는 동안
 addEventListener('keydown', (e) => {
   if (paused || e.target instanceof HTMLInputElement || document.querySelector('dialog[open]')) return;
@@ -508,7 +550,11 @@ addEventListener('blur', () => keys.clear());
 const raycaster = new THREE.Raycaster();
 let pressed = null;
 renderer.domElement.addEventListener('pointerdown', (e) => {
-  pressed = e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
+  // 두 손가락 조작은 클릭으로 치지 않는다
+  pressed = e.button === 0 && e.isPrimary ? { x: e.clientX, y: e.clientY } : null;
+});
+renderer.domElement.addEventListener('pointermove', (e) => {
+  if (e.buttons && pressed && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 6) following = false;
 });
 renderer.domElement.addEventListener('pointerup', (e) => {
   // 드래그(시점 회전)는 클릭으로 보지 않는다
@@ -517,11 +563,29 @@ renderer.domElement.addEventListener('pointerup', (e) => {
     new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1),
     camera,
   );
+  pendingSeat = null;
+  const touched = raycaster.intersectObjects(seatObjects)[0];
+  if (touched && !paused) {
+    let furniture = touched.object;
+    while (!furniture.userData.spots) furniture = furniture.parent;
+    // 비어 있는 자리 중 누른 곳에서 가장 가까운 자리
+    const free = furniture.userData.spots
+      .filter((spot) => ![...remotes.values()].some(({ root: { position: p } }) => Math.hypot(p.x - spot.x, p.z - spot.z) < 0.4))
+      .sort((a, b) => Math.hypot(a.x - touched.point.x, a.z - touched.point.z)
+        - Math.hypot(b.x - touched.point.x, b.z - touched.point.z));
+    const spot = free[0];
+    if (!spot) return;
+    if (Math.hypot(spot.x - player.position.x, spot.z - player.position.z) < 3) {
+      sitOn(spot);
+      return;
+    }
+    walkTo(spot.front.x, spot.front.z);
+    pendingSeat = spot;
+    return;
+  }
   const hit = raycaster.intersectObject(ground)[0];
   if (!hit) return;
-  target = new THREE.Vector3(hit.point.x, 0, hit.point.z);
-  marker.position.set(target.x, 0.08, target.z);
-  marker.visible = true;
+  walkTo(hit.point.x, hit.point.z);
 });
 
 function blocked(x, z) {
@@ -570,6 +634,13 @@ function update(dt) {
   const speed = keys.has('ShiftLeft') || keys.has('ShiftRight') ? 9 : 5;
   let step = speed * dt;
 
+  // 걸어가던 가구 근처에서 멈추면 앉는다
+  if (pendingSeat && !target) {
+    if (Math.hypot(pendingSeat.x - player.position.x, pendingSeat.z - player.position.z) < 3.5) sitOn(pendingSeat);
+    pendingSeat = null;
+  }
+  if (f || s) pendingSeat = null;
+
   move.set(0, 0, 0);
   if (f || s) {
     target = null;
@@ -578,8 +649,11 @@ function update(dt) {
   } else if (target) {
     move.subVectors(target, player.position).setY(0);
     const distance = move.length();
-    if (distance < 0.05) target = null;
-    else {
+    if (distance < 0.05) {
+      const next = path.shift();
+      target = next ? new THREE.Vector3(next.x, 0, next.z) : null;
+      move.set(0, 0, 0);
+    } else {
       step = Math.min(step, distance);
       move.divideScalar(distance);
     }
@@ -597,24 +671,39 @@ function update(dt) {
     player.rotation.y = Math.atan2(move.x, move.z);
   }
 
-  separate(dt);
+  if (!seat) separate(dt);
 
   const delta = player.position.clone().sub(before);
   const moving = delta.lengthSq() > 1e-8;
-  if (!moving) target = null;
+  if (!moving && move.lengthSq() > 0) target = null; // 막혔으면 멈춘다
   marker.visible = target !== null;
 
   animate(me, moving, dt, speed);
 
-  camera.position.add(delta);
-  controls.target.set(player.position.x, 1.2, player.position.z);
+  if (moving) following = true;
+  if (following) {
+    // 걸은 만큼 함께 움직이고, 끌어 둔 만큼은 부드럽게 돌아온다
+    const back = new THREE.Vector3(player.position.x, 1.2, player.position.z)
+      .sub(controls.target).sub(delta).multiplyScalar(1 - Math.exp(-8 * dt)).add(delta);
+    camera.position.add(back);
+    controls.target.add(back);
+  }
   controls.update();
+  // 마을 밖까지 끌려 나가지 않게 한다
+  const limit = new THREE.Vector3(
+    THREE.MathUtils.clamp(controls.target.x, -HALF, HALF) - controls.target.x,
+    0,
+    THREE.MathUtils.clamp(controls.target.z, -HALF, HALF) - controls.target.z,
+  );
+  camera.position.add(limit);
+  controls.target.add(limit);
 }
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  zoneLabels.forEach(fitLabel);
   for (const character of [me, ...remotes.values()]) {
     if (character.tag) fitLabel(character.tag);
     if (character.bubble) fitLabel(character.bubble);
@@ -622,6 +711,28 @@ addEventListener('resize', () => {
 });
 
 controls.target.set(player.position.x, 1.2, player.position.z);
+// 구역 이름표
+function zoneLabel(text, x, y, z) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  ctx.font = 'bold 30px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = 'rgba(60, 40, 30, 0.75)';
+  ctx.strokeText(text, 128, 32);
+  ctx.fillStyle = '#fff6e0';
+  ctx.fillText(text, 128, 32);
+  const sprite = labelSprite(canvas, 112, 28);
+  sprite.position.set(x, y, z);
+  scene.add(sprite);
+  zoneLabels.push(sprite);
+}
+const zoneLabels = [];
+const { seats, seatObjects } = buildPlaza({ scene, mesh, box, circles, rects, label: zoneLabel });
+
 const drawMinimap = createMinimap({ half: HALF, circles, rects });
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {

@@ -34,10 +34,14 @@ export function createMinimap({ half, circles, rects }) {
     ctx.fillStyle = '#d9c29a';
     ctx.fillRect(-half, -2, half * 2, 4);
     ctx.fillRect(-2, -half, 4, half * 2);
-    ctx.fillStyle = '#b5654a';
-    for (const r of rects) ctx.fillRect(r.x - r.hw, r.z - r.hd, r.hw * 2, r.hd * 2);
+    ctx.fillStyle = '#f1ddbd'; // 광장
+    ctx.fillRect(-13, -13, 26, 26);
+    for (const r of rects) {
+      ctx.fillStyle = r.color || '#b5654a';
+      ctx.fillRect(r.x - r.hw, r.z - r.hd, r.hw * 2, r.hd * 2);
+    }
     for (const c of circles) {
-      ctx.fillStyle = c.r > 2 ? '#6cc4e8' : '#4fa35a'; // 큰 원은 연못, 작은 원은 나무
+      ctx.fillStyle = c.color || (c.r > 2 ? '#6cc4e8' : '#4fa35a'); // 큰 원은 연못, 작은 원은 나무
       ctx.beginPath();
       ctx.arc(c.x, c.z, Math.max(c.r, 1.2), 0, Math.PI * 2);
       ctx.fill();
