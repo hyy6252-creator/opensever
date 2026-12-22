@@ -10,6 +10,7 @@
         "z": { ".validate": "newData.isNumber() && newData.val() >= -30 && newData.val() <= 30" },
         "r": { ".validate": "newData.isNumber()" },
         "color": { ".validate": "newData.isNumber()" },
+        "extra": { ".validate": "newData.isNumber()" },
         "$other": { ".validate": false }
       }
     },
@@ -17,7 +18,7 @@
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         ".write": "auth != null && auth.uid === $uid",
-        ".validate": "newData.isNumber()"
+        ".validate": "newData.isNumber() || newData.hasChildren(['color', 'extra'])"
       }
     },
     "chat": {

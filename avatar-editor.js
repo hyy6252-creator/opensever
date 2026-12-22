@@ -2,22 +2,34 @@
 import * as THREE from 'three';
 import { OPTIONS } from './avatar.js';
 
+// icon 은 24×24 선 그림의 path
 const TABS = [
-  { name: '기본', keys: ['gender', 'skin'] },
-  { name: '머리', keys: ['hair', 'hairColor'] },
-  { name: '모자', keys: ['hat', 'hatColor'] },
-  { name: '옷', keys: ['top', 'shirt', 'bottom', 'pants'] },
-  { name: '장식', keys: ['item'] },
+  { name: '체형', keys: ['gender', 'build', 'skin'], icon: 'M12 3.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM5.5 20.5c0-4 2.9-7 6.5-7s6.5 3 6.5 7' },
+  { name: '헤어', keys: ['hair', 'hairColor'], icon: 'M5 15V11a7 7 0 0 1 14 0v4M5 12c3 0 6-1.5 7.5-4 1 2.5 3.5 4 6.5 4' },
+  { name: '얼굴', keys: ['eyes', 'mouth'], icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM9 9.5v1M15 9.5v1M8.5 14.5a4.5 4.5 0 0 0 7 0' },
+  { name: '상의', keys: ['top', 'shirt'], icon: 'M9 3.5 3.5 7l2 4L8 10v10h8V10l2.5 1 2-4L15 3.5c-.5 1.4-1.6 2.2-3 2.2S9.5 4.9 9 3.5Z' },
+  { name: '아우터', keys: ['outer', 'outerColor'], icon: 'M9 3.5 4 7v13h7V8L9 3.5ZM15 3.5 20 7v13h-7V8l2-4.5Z' },
+  { name: '하의·신발', keys: ['bottom', 'pants', 'shoes', 'shoeColor'], icon: 'M7 3.5h10l1.5 17H14l-2-10-2 10H5.5L7 3.5Z' },
+  { name: '소품', keys: ['hat', 'hatColor', 'glasses', 'neck'], icon: 'M6.5 9.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7ZM17.5 9.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7ZM10 12.5h4M3 12l2-5M21 12l-2-5' },
+  { name: '장식', keys: ['item'], icon: 'M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2 2-7Z' },
 ];
 const NO_HAT = OPTIONS.hat.values.indexOf('없음');
 
 // 그림으로 고르는 항목: 어느 부분을 어떻게 찍을지
+const FACE = { turn: 0.25, height: 1.8, distance: 2.1, override: { hat: NO_HAT, glasses: 0 } };
 const THUMBNAILS = {
   gender: { turn: 0.35, height: 1.3, distance: 5.4 },
-  bottom: { turn: 0.35, height: 0.8, distance: 3.6, override: { item: 0 } },
-  top: { turn: 0.4, height: 1.17, distance: 2.3, override: { item: 0 } },
+  build: { turn: 0.2, height: 1.2, distance: 5.2, override: { item: 0 } },
   hair: { turn: 0.75, height: 1.86, distance: 2.8, override: { hat: NO_HAT } },
+  eyes: FACE,
+  mouth: FACE,
+  top: { turn: 0.4, height: 1.17, distance: 2.3, override: { item: 0, outer: 0, neck: 0 } },
+  outer: { turn: 0.4, height: 1.05, distance: 3, override: { item: 0, neck: 0 } },
+  bottom: { turn: 0.35, height: 0.8, distance: 3.6, override: { item: 0, outer: 0 } },
+  shoes: { turn: 0.7, height: 0.17, distance: 1.9, override: { bottom: 2 } },
   hat: { turn: 0.45, height: 2.02, distance: 2.9 },
+  glasses: { turn: 0.45, height: 1.82, distance: 2.2, override: { hat: NO_HAT } },
+  neck: { turn: 0.3, height: 1.34, distance: 2, override: { item: 0 } },
   item: { turn: -0.45, height: 1.32, distance: 2.1 },
 };
 
@@ -104,12 +116,12 @@ export function setupAvatarEditor({ look, makeCharacter, applyLook, breathe, onC
     onChange();
     dialog.close();
   });
-  // 옷은 남기고 걸친 것(모자, 손에 든 것)만 벗는다
-  bareButton.addEventListener('click', () => change({ hat: NO_HAT, item: 0 }));
+  // 상의와 하의는 남기고 걸친 것(아우터, 모자, 안경, 목 장식, 손에 든 것)만 벗는다
+  bareButton.addEventListener('click', () => change({ hat: NO_HAT, item: 0, outer: 0, glasses: 0, neck: 0 }));
 
   function drawOptions() {
     resetButton.disabled = saveButton.disabled = !changed();
-    bareButton.disabled = draft.hat === NO_HAT && draft.item === 0;
+    bareButton.disabled = draft.hat === NO_HAT && !draft.item && !draft.outer && !draft.glasses && !draft.neck;
     const scroll = body.scrollTop;
     body.replaceChildren(...TABS[tab].keys.map((key) => {
       const { label, values, groups } = OPTIONS[key];
@@ -149,10 +161,10 @@ export function setupAvatarEditor({ look, makeCharacter, applyLook, breathe, onC
     body.scrollTop = scroll;
   }
 
-  const tabs = TABS.map(({ name }, i) => {
+  const tabs = TABS.map(({ name, icon }, i) => {
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = name;
+    button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon}"/></svg><span>${name}</span>`;
     button.ariaPressed = String(i === tab);
     button.addEventListener('click', () => {
       tab = i;

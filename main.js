@@ -8,9 +8,10 @@ import { createMinimap } from './minimap.js';
 import { findPath } from './path.js';
 import { buildWardrobe, buildItems, COVERING_HATS } from './wardrobe.js';
 import { buildPlaza, PLAZA_HALF, SEAT_HEIGHT, palette } from './plaza.js';
-import { OPTIONS, pack, unpack, loadLook } from './avatar.js';
+import { OPTIONS, pack, packExtra, unpack, loadLook } from './avatar.js';
 import { setupAvatarEditor } from './avatar-editor.js';
-import { TORSO, outline, buildClothes } from './clothes.js';
+import { TORSO, outline, buildClothes, garment, surface } from './clothes.js';
+import { buildFeatures } from './features.js';
 
 const HALF = 30; // 마을 크기의 절반
 const PLAYER_RADIUS = 0.45;
@@ -170,7 +171,7 @@ function makeCharacter(look, parent = scene) {
   const body = new THREE.Group();
   figure.add(body);
 
-  const parts = { shirt: [], pants: [], skin: [], hatColor: [], hairColor: [] };
+  const parts = { shirt: [], inner: [], pants: [], skin: [], hatColor: [], hairColor: [], shoeColor: [] };
   const part = (kind, geometry, x, y, z, parent) => {
     const m = mesh(geometry, 0xffffff, x, y, z, parent);
     parts[kind].push(m);
@@ -211,7 +212,7 @@ function makeCharacter(look, parent = scene) {
   const torsos = TORSO.map(({ profile, depth }, gender) => {
     const torso = part('shirt', turned(profile), 0, 0, 0, body);
     torso.scale.z = depth;
-    (gender ? female : male).push(torso);
+    only(torso, (look) => look.gender === gender);
     return torso;
   });
   const belt = part('pants', tube(0.224, 0.226, 0.055), 0, 0.925, 0, body);
@@ -220,6 +221,7 @@ function makeCharacter(look, parent = scene) {
 
   fit(0, [0, 2], part('pants', turned([[0, 0.66], [0.14, 0.67], [0.21, 0.73], [0.226, 0.81], [0.223, 0.89], [0.22, 0.94]]), 0, 0, 0, body)).scale.z = 0.74;
   fit(1, [0, 2], part('pants', turned([[0, 0.66], [0.13, 0.67], [0.198, 0.73], [0.207, 0.81], [0.188, 0.89], [0.168, 0.95]]), 0, 0, 0, body)).scale.z = 0.78;
+  fit(2, [0, 2], part('pants', turned([[0, 0.66], [0.135, 0.67], [0.204, 0.73], [0.217, 0.81], [0.206, 0.89], [0.194, 0.945]]), 0, 0, 0, body)).scale.z = 0.76;
   // 아래로 갈수록 퍼지며 잔주름이 지는 치마 (첫 점들은 밑을 막는 안감)
   const skirtShape = (profile) => {
     const flare = turned(profile);
@@ -239,6 +241,7 @@ function makeCharacter(look, parent = scene) {
   for (const [bottom, shape] of skirts) {
     fit(1, [bottom], part('pants', shape, 0, 0, 0, body)).scale.z = 0.88;
     fit(0, [bottom], part('pants', shape, 0, 0, 0, body)).scale.set(1.14, 1, 0.92); // 남자 치마는 같은 모양을 조금 넓게
+    fit(2, [bottom], part('pants', shape, 0, 0, 0, body)).scale.set(1.08, 1, 0.9);
   }
   female.push(part('pants', tube(0.166, 0.175, 0.055), 0, 0.945, 0, body)); // 허리선
   female[female.length - 1].scale.z = 0.84;
@@ -248,17 +251,13 @@ function makeCharacter(look, parent = scene) {
   const head = new THREE.Group();
   body.add(head);
   part('skin', ball(0.4), 0, 1.84, 0, head).scale.set(1, 0.95, 0.95);
-  const eyes = [];
   for (const side of [-1, 1]) {
     part('skin', ball(0.08), side * 0.39, 1.82, 0, head);
-    eyes.push(dot(0.055, 0x2b2b33, side * 0.14, 1.83, 0.36, 1, 1.35, 0.6, head));
-    eyes.push(dot(0.02, 0xffffff, side * 0.14 + 0.02, 1.87, 0.394, 1, 1, 0.5, head));
     female.push(dot(0.06, 0xff9a9a, side * 0.24, 1.72, 0.31, 1.2, 0.7, 0.4, head));
     const brow = mesh(box(0.14, 0.035, 0.03), 0x3a2a1e, side * 0.14, 1.95, 0.37, head);
     brow.rotation.z = -side * 0.08;
     male.push(brow);
   }
-  dot(0.04, 0xb5524f, 0, 1.69, 0.36, 1.4, 0.6, 0.5, head);
   // 속눈썹
   for (const side of [-1, 1]) {
     const lash = mesh(box(0.08, 0.022, 0.02), 0x2b2b33, side * 0.19, 1.89, 0.37, head);
@@ -279,6 +278,7 @@ function makeCharacter(look, parent = scene) {
     slim(part('skin', ball(0.095), 0, -0.53, 0, shoulder), 0.8, 0.9);
     female.push(part('shirt', ball(0.088), 0, -0.05, 0, shoulder)); // 봉긋한 어깨 소매
     male.push(part('shirt', ball(0.092), 0, -0.045, 0, shoulder)); // 둥근 어깨
+    only(part('shirt', ball(0.084), 0, -0.045, 0, shoulder), (look) => look.gender === 2);
     return shoulder;
   });
   const legs = [-0.14, 0.14].map((x) => {
@@ -288,12 +288,12 @@ function makeCharacter(look, parent = scene) {
     // 허벅지에서 발목으로 가늘어지는 다리
     fit(1, [0], part('pants', turned([[0, -0.63], [0.075, -0.61], [0.082, -0.45], [0.088, -0.3], [0.102, -0.1], [0.099, 0.02], [0, 0.09]]), 0, 0, 0, hip)).scale.z = 1.2;
     fit(1, [1, 2, 3], part('skin', turned([[0, -0.66], [0.05, -0.62], [0.074, -0.46], [0.062, -0.33], [0.086, -0.15], [0.095, 0], [0, 0.07]]), 0, 0, 0, hip));
+    fit(2, [0], part('pants', turned([[0, -0.63], [0.085, -0.61], [0.09, -0.45], [0.094, -0.3], [0.108, -0.1], [0.105, 0.02], [0, 0.09]]), 0, 0, 0, hip)).scale.z = 1.2;
+    fit(2, [1, 2, 3], part('skin', turned([[0, -0.66], [0.057, -0.62], [0.08, -0.46], [0.069, -0.33], [0.092, -0.15], [0.099, 0], [0, 0.07]]), 0, 0, 0, hip));
+    fit(2, [2], part('pants', turned([[0, -0.28], [0.107, -0.27], [0.116, -0.1], [0.109, 0.02], [0, 0.09]]), 0, 0, 0, hip)).scale.z = 1.2;
     // 반바지는 허벅지만 덮는다
     fit(0, [2], part('pants', turned([[0, -0.29], [0.114, -0.28], [0.12, -0.1], [0.114, 0.02], [0, 0.09]]), 0, 0, 0, hip)).scale.z = 1.2;
     fit(1, [2], part('pants', turned([[0, -0.27], [0.1, -0.26], [0.112, -0.1], [0.103, 0.02], [0, 0.09]]), 0, 0, 0, hip)).scale.z = 1.2;
-    const shoe = mesh(ball(0.13), 0x3d3d4a, 0, -0.66, 0.05, hip);
-    shoe.scale.set(0.95, 0.7, 1.4);
-    slim(shoe, 0.74, 0.58, 1.08);
     return hip;
   });
 
@@ -301,6 +301,8 @@ function makeCharacter(look, parent = scene) {
     body, arms, torsos, part, only, slim,
     mesh: (geometry, color, x, y, z, parent) => mesh(geometry, color, x, y, z, parent),
   });
+  const plain = (geometry, color, x, y, z, parent) => mesh(geometry, color, x, y, z, parent);
+  const { eyes, fronts } = buildFeatures({ head, body, legs, part, only, slim, mesh: plain });
   const { hair, hats } = buildWardrobe(head, part);
   // 오른손에 드는 것. 팔을 앞으로 올려도 간식은 똑바로 서 있게 반대로 기울인다
   const hand = pivot(0, -0.53, arms[1]);
@@ -308,7 +310,7 @@ function makeCharacter(look, parent = scene) {
   hand.position.x = 0.05; // 얼굴에 가리지 않게 살짝 바깥으로
   const items = buildItems(hand, (color, geometry, x, y, z, parent) => mesh(geometry, color, x, y, z, parent));
 
-  const character = { root, figure, body, head, arms, legs, parts, hats, hair, male, female, conditions, tailor, slimmed, items, holding: false, walk: 0, air: 0, sitting: false, eyes, phase: Math.random() * 10 };
+  const character = { root, figure, body, head, arms, legs, parts, hats, hair, male, female, conditions, tailor, slimmed, fronts, hand, items, holding: false, walk: 0, air: 0, sitting: false, eyes, phase: Math.random() * 10 };
   for (const eye of eyes) eye.userData.open = eye.scale.y;
   root.traverse((m) => {
     if (m.isMesh) m.material = softMaterial(m.material.color.getHex());
@@ -320,7 +322,9 @@ function makeCharacter(look, parent = scene) {
 function applyLook(character, look) {
   for (const [kind, meshes] of Object.entries(character.parts)) {
     const finish = kind === 'hairColor' ? hairMaterial : softMaterial;
-    for (const m of meshes) m.material = finish(OPTIONS[kind].values[look[kind]]);
+    // 아우터를 입으면 겉은 아우터 색, 열린 틈(inner)은 윗옷 색
+    const key = kind === 'inner' ? 'shirt' : kind === 'shirt' && look.outer ? 'outerColor' : kind;
+    for (const m of meshes) m.material = finish(OPTIONS[key].values[look[key]]);
   }
   character.hats.forEach((hat, i) => { hat.visible = i === look.hat; });
   character.hair.forEach(({ base, top }, i) => {
@@ -333,15 +337,25 @@ function applyLook(character, look) {
   for (const m of character.female) m.visible = look.gender === 1;
   for (const { object, test } of character.conditions) object.visible = test(look);
   character.tailor(look);
+  for (const front of character.fronts) front.position.z = surface(look, 1.3) + 0.018; // 목 장식은 옷 위로
   character.items.forEach((item, i) => { item.visible = i === look.item; });
   character.holding = look.item > 0;
   character.arms[1].rotation.x = character.holding ? HOLD : 0;
-  const woman = look.gender === 1;
-  character.arms.forEach((arm, i) => { arm.position.x = (i ? 1 : -1) * (woman ? 0.228 : 0.305); });
+  // 체형(남성·여성·공통)에 따른 어깨와 다리 간격, 팔·목·신발 굵기
+  const shoulderX = [0.305, 0.228, 0.266][look.gender];
+  const hipX = [0.118, 0.108, 0.113][look.gender];
+  const narrow = [0, 1, 0.5][look.gender];
+  for (const part of character.slimmed) part.m.scale.lerpVectors(part.man, part.woman, narrow);
+  // 체격은 앞뒤·좌우 두께만 바꾼다. 머리와 손에 든 것은 그대로 둔다
+  const width = [1, 0.87, 1.18][look.build];
+  character.body.scale.set(width, 1, width);
+  character.head.scale.set(1 / width, 1, 1 / width);
+  character.hand.scale.set(1 / width, 1, 1 / width);
+  character.arms.forEach((arm, i) => { arm.position.x = (i ? 1 : -1) * shoulderX; });
   character.legs.forEach((leg, i) => {
-    leg.position.x = (i ? 1 : -1) * (woman ? 0.108 : 0.118);
+    leg.position.x = (i ? 1 : -1) * hipX * width;
+    leg.scale.set(width, 1, width);
   });
-  for (const part of character.slimmed) part.m.scale.copy(woman ? part.woman : part.man);
 }
 
 // 공중에 있으면 다시 점프하지 않는다
@@ -407,14 +421,15 @@ const player = me.root;
 player.position.set(0, 0, 6);
 let account = null; // 로그인하면 아바타를 계정에도 저장한다
 // 계정 저장이 안 돼도(규칙 게시 전 등) 이 브라우저에 저장한 모습으로 계속 논다
-const saveToAccount = () => account?.save(pack(myLook, 0)).catch((e) => console.warn('아바타 계정 저장 실패', e));
+const saveToAccount = () => account?.save(pack(myLook, 0), packExtra(myLook)).catch((e) => console.warn('아바타 계정 저장 실패', e));
 
 async function connectAccount(store) {
   try {
-    const code = await store.load();
+    const saved = await store.load();
     account = store;
-    if (typeof code !== 'number') return saveToAccount(); // 처음이면 지금 모습을 올려 둔다
-    Object.assign(myLook, unpack(code).look);
+    if (saved === null) return saveToAccount(); // 처음이면 지금 모습을 올려 둔다
+    const { color, extra } = typeof saved === 'number' ? { color: saved, extra: packExtra(myLook) } : saved;
+    Object.assign(myLook, unpack(color, extra).look);
     localStorage.setItem('look', JSON.stringify(myLook));
     applyLook(me, myLook);
   } catch (e) {
@@ -518,7 +533,7 @@ function setRemotePlayers(players) {
   }
   for (const [id, data] of Object.entries(players)) {
     let remote = remotes.get(id);
-    const { look, jumps, sitting } = unpack(data.color);
+    const { look, jumps, sitting } = unpack(data.color, data.extra);
     if (!remote) {
       remote = makeCharacter(look);
       remote.jumps = jumps;
@@ -933,6 +948,7 @@ startNet({
     z: player.position.z,
     r: player.rotation.y,
     color: pack(myLook, jumpCount, me.sitting), // 아바타, 점프 횟수, 앉기
+    extra: packExtra(myLook), // 얼굴, 아우터, 신발, 소품
   }),
   setRemotePlayers,
   say,

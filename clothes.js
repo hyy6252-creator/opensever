@@ -1,20 +1,32 @@
 // 윗옷: 몸통 옆선과, 종류마다 다른 깃·단추·지퍼·소매
 import * as THREE from 'three';
 
-// 옆선은 아래에서 위로 [반지름, 높이], depth 는 앞뒤로 눌린 정도. 0 남, 1 여
+// 옆선은 아래에서 위로 [반지름, 높이], depth 는 앞뒤로 눌린 정도. 0 남성, 1 여성, 2 공통
 export const TORSO = [
   { depth: 0.74, profile: [[0.205, 0.9], [0.214, 0.95], [0.222, 1.02], [0.254, 1.14], [0.284, 1.24], [0.276, 1.32], [0.215, 1.38], [0.11, 1.42], [0, 1.43]] },
   { depth: 0.82, profile: [[0.15, 0.88], [0.166, 0.94], [0.157, 1.0], [0.175, 1.09], [0.208, 1.19], [0.212, 1.27], [0.175, 1.35], [0.095, 1.4], [0, 1.41]] },
+  { depth: 0.78, profile: [[0.178, 0.89], [0.19, 0.945], [0.19, 1.01], [0.214, 1.115], [0.246, 1.215], [0.244, 1.295], [0.195, 1.365], [0.103, 1.41], [0, 1.42]] },
 ];
-// OPTIONS.top 순서. 품(몸통 두께 배율)과 긴소매 여부
-const FIT = [1, 1.07, 1.08, 1.01, 1.02, 1.05, 1.09];
-const LONG = [false, true, true, true, true, true, true];
-const [, SWEAT, HOODIE, SHIRT, BLOUSE, CARDIGAN, WINDBREAKER] = FIT.keys();
+// OPTIONS.top 순서 뒤에 코트·패딩을 더한 옷 번호. 품(몸통 두께 배율)과 긴소매 여부
+const FIT = [1, 1.07, 1.08, 1.01, 1.02, 1.09, 1.13, 1.12, 1.2];
+const LONG = [false, true, true, true, true, true, true, true, true];
+const [, SWEAT, HOODIE, SHIRT, BLOUSE, CARDIGAN, WINDBREAKER, COAT, PADDED] = FIT.keys();
+// 아우터를 입으면 그 옷이 겉에 보인다
+export const garment = (look) => (look.outer ? CARDIGAN + look.outer - 1 : look.top);
 const WHITE = 0xf7f3ea;
 const DARK = 0x4a3b32;
 
 export const outline = (profile) => new THREE.SplineCurve(profile.map(([r, y]) => new THREE.Vector2(r, y)))
   .getPoints(32).map((p) => p.set(Math.max(0, p.x), p.y));
+
+// 옷 겉면이 몸 앞쪽으로 나온 거리
+export function surface(look, y) {
+  const { profile, depth } = TORSO[look.gender];
+  const points = outline(profile);
+  const i = Math.max(1, points.findIndex((p) => p.y >= y));
+  const a = points[i - 1], b = points[i];
+  return (a.x + (b.x - a.x) * ((y - a.y) / (b.y - a.y || 1))) * depth * FIT[garment(look)];
+}
 
 export function buildClothes({ body, arms, torsos, mesh, part, only, slim }) {
   TORSO.forEach(({ profile, depth }, gender) => {
@@ -29,14 +41,14 @@ export function buildClothes({ body, arms, torsos, mesh, part, only, slim }) {
     FIT.forEach((fit, top) => {
       const group = new THREE.Group();
       body.add(group);
-      only(group, (look) => look.gender === gender && look.top === top);
+      only(group, (look) => look.gender === gender && garment(look) === top);
       // 몸통 앞면에서 살짝 떠 있는 위치
       const front = (x, y, lift = 0.006) => {
         const r = radius(y) * fit;
         return Math.sqrt(Math.max(0, r * r - x * x)) * depth + lift;
       };
       // 앞면을 따라 붙는 띠: 높이마다 가운데(x)와 반너비를 정한다
-      const ribbon = (y0, y1, half, color, center = () => 0, lift) => {
+      const ribbon = (y0, y1, half, color, center = () => 0, lift = 0.006) => {
         const steps = 14, across = 4;
         const vertices = [], index = [];
         for (let j = 0; j <= steps; j++) {
@@ -56,7 +68,8 @@ export function buildClothes({ body, arms, torsos, mesh, part, only, slim }) {
         geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
         geometry.setIndex(index);
         geometry.computeVertexNormals();
-        return mesh(geometry, color, 0, 0, 0, group);
+        // color 가 'inner' 이면 안에 입은 윗옷 색
+        return color === 'inner' ? part('inner', geometry, 0, 0, 0, group) : mesh(geometry, color, 0, 0, 0, group);
       };
       // 몸통을 한 바퀴 두르는 띠
       const band = (y0, y1, color, swell = 1.035) => {
@@ -113,7 +126,7 @@ export function buildClothes({ body, arms, torsos, mesh, part, only, slim }) {
       } else if (top === CARDIGAN) {
         // 앞이 열려 안의 흰 옷이 보인다
         const opening = (y) => 0.022 + Math.max(0, y - 1.12) * 0.34;
-        ribbon(points[0].y + 0.015, 1.39, opening, WHITE);
+        ribbon(points[0].y + 0.015, 1.39, opening, 'inner');
         for (const side of [-1, 1]) ribbon(points[0].y + 0.015, 1.39, () => 0.012, DARK, (y) => side * (opening(y) + 0.012), 0.01);
         for (const y of [1.0, 1.08]) button(y, 0.052, DARK);
         hem();
@@ -123,6 +136,24 @@ export function buildClothes({ body, arms, torsos, mesh, part, only, slim }) {
         band(1.14, 1.21, WHITE, 1.02);
         line(0.01, DARK, undefined, 1.4);
         button(1.385, 0, DARK);
+      } else if (top === COAT) {
+        const opening = (y) => 0.02 + Math.max(0, y - 1.14) * 0.3;
+        ribbon(points[0].y + 0.02, 1.39, opening, 'inner');
+        for (const side of [-1, 1]) {
+          ribbon(1.14, 1.39, (y) => 0.012 + (y - 1.14) * 0.1, DARK, (y) => side * (opening(y) + 0.02), 0.012); // 옷깃
+          for (const y of [1.0, 1.1]) button(y, side * 0.055, DARK);
+        }
+        // 허벅지까지 내려오는 자락
+        const low = points[0].y + 0.02;
+        const tail = part('shirt', new THREE.LatheGeometry([[1.3, 0.6], [1.34, 0.63], [1.18, 0.8], [1.06, low + 0.03]]
+          .map(([k, y]) => new THREE.Vector2(radius(low) * fit * k + 0.02, y)), 32, Math.PI), 0, 0, 0, group);
+        tail.scale.z = depth * 1.05;
+        band(low, low + 0.05, DARK, 1.1); // 허리끈
+      } else if (top === PADDED) {
+        hem();
+        for (const y of [1.08, 1.18, 1.28]) band(y - 0.028, y + 0.028, null, 1.055);
+        neckRing(0.118, 0.052, 1.425, null);
+        line(0.01, DARK, undefined, 1.39);
       }
     });
   });
@@ -137,7 +168,7 @@ export function buildClothes({ body, arms, torsos, mesh, part, only, slim }) {
       const ring = new THREE.CylinderGeometry(0.079, 0.079, 0.04, 14);
       const cuff = cuffColor === null ? part('shirt', ring, 0, -0.465, 0, shoulder) : mesh(ring, cuffColor, 0, -0.465, 0, shoulder);
       for (const m of [sleeve, cuff]) {
-        only(m, (look) => look.top === top);
+        only(m, (look) => garment(look) === top);
         slim(m, 0.8);
       }
     });
@@ -145,7 +176,7 @@ export function buildClothes({ body, arms, torsos, mesh, part, only, slim }) {
 
   // 품이 넉넉한 옷은 몸통도 조금 두꺼워진다
   return (look) => {
-    torsos.forEach((torso, gender) => torso.scale.set(FIT[look.top], 1, TORSO[gender].depth * FIT[look.top]));
+    torsos.forEach((torso, gender) => torso.scale.set(FIT[garment(look)], 1, TORSO[gender].depth * FIT[garment(look)]));
   };
 }
 

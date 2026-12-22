@@ -75,7 +75,8 @@ export async function startNet(game) {
     const lookRef = dbApi.ref(db, `looks/${uid}`);
     game.connectAccount({
       load: async () => (await dbApi.get(lookRef)).val(),
-      save: (code) => dbApi.set(lookRef, code),
+      save: (code, extra) => dbApi.set(lookRef, { color: code, extra })
+        .catch(() => dbApi.set(lookRef, code)), // 예전 규칙은 숫자 하나만 받는다
     });
     overlay.hidden = true;
 
@@ -83,6 +84,7 @@ export async function startNet(game) {
     const myRef = dbApi.ref(db, `players/${uid}`);
     let connected = false;
     let lastSent = '';
+    let oldRules = false; // 규칙에 extra 가 아직 없으면 빼고 보낸다
 
     startChat({ game, db, dbApi, uid, name });
 
@@ -93,12 +95,18 @@ export async function startNet(game) {
 
     const send = (force) => {
       if (!connected) return;
-      const { x, z, r, color } = game.getState();
+      const { x, z, r, color, extra } = game.getState();
       const state = { name, color, x: +x.toFixed(2), z: +z.toFixed(2), r: +r.toFixed(2) };
+      if (!oldRules) state.extra = extra;
       const json = JSON.stringify(state);
       if (!force && json === lastSent) return;
       lastSent = json;
-      dbApi.set(myRef, state).catch(fail);
+      dbApi.set(myRef, state).catch((e) => {
+        if (state.extra === undefined) return fail(e);
+        console.warn('새 아바타 항목 전송 실패. 데이터베이스 규칙을 게시해 주세요.', e);
+        oldRules = true;
+        send(true);
+      });
     };
 
     dbApi.onValue(dbApi.ref(db, '.info/connected'), async (snapshot) => {
