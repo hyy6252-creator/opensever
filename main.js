@@ -573,14 +573,21 @@ addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
 
 const raycaster = new THREE.Raycaster();
+const SEAT_SNAP = 1.3; // 자리에서 이 거리 안을 누르면 그 자리에 앉는다
 let pressed = null;
 renderer.domElement.addEventListener('pointerdown', (e) => {
   // 두 손가락 조작은 클릭으로 치지 않는다
   pressed = e.button === 0 && e.isPrimary ? { x: e.clientX, y: e.clientY } : null;
 });
 renderer.domElement.addEventListener('pointermove', (e) => {
-  if (e.buttons && pressed && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 6) following = false;
+  if (e.buttons && pressed && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 6) {
+    following = false;
+    renderer.domElement.classList.add('dragging');
+  }
 });
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  renderer.domElement.addEventListener(type, () => renderer.domElement.classList.remove('dragging'));
+}
 renderer.domElement.addEventListener('pointerup', (e) => {
   // 드래그(시점 회전)는 클릭으로 보지 않는다
   if (!pressed || Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 6) return;
@@ -589,28 +596,33 @@ renderer.domElement.addEventListener('pointerup', (e) => {
     camera,
   );
   pendingSeat = null;
-  const touched = raycaster.intersectObjects(seatObjects)[0];
-  if (touched && !paused) {
+  const hit = raycaster.intersectObject(ground)[0];
+  const touched = paused ? undefined : raycaster.intersectObjects(seatObjects)[0];
+  // 가구를 눌렀거나 자리 바로 근처를 눌렀으면 앉는다
+  let spots = [];
+  const point = (touched || hit)?.point;
+  if (touched) {
     let furniture = touched.object;
     while (!furniture.userData.spots) furniture = furniture.parent;
-    // 비어 있는 자리 중 누른 곳에서 가장 가까운 자리
-    const free = furniture.userData.spots
-      .filter((spot) => ![...remotes.values()].some(({ root: { position: p } }) => Math.hypot(p.x - spot.x, p.z - spot.z) < 0.4))
-      .sort((a, b) => Math.hypot(a.x - touched.point.x, a.z - touched.point.z)
-        - Math.hypot(b.x - touched.point.x, b.z - touched.point.z));
-    const spot = free[0];
-    if (!spot) return;
+    spots = furniture.userData.spots;
+  } else if (hit && !paused) {
+    spots = seats.filter((seat) => Math.hypot(seat.x - point.x, seat.z - point.z) < SEAT_SNAP);
+  }
+  // 비어 있는 자리 중 누른 곳에서 가장 가까운 자리
+  const [spot] = spots
+    .filter((seat) => ![...remotes.values()].some(({ root: { position: p } }) => Math.hypot(p.x - seat.x, p.z - seat.z) < 0.4))
+    .sort((a, b) => Math.hypot(a.x - point.x, a.z - point.z) - Math.hypot(b.x - point.x, b.z - point.z));
+  if (spot) {
     if (Math.hypot(spot.x - player.position.x, spot.z - player.position.z) < 3) {
       sitOn(spot);
       return;
     }
     walkTo(spot.front.x, spot.front.z);
     pendingSeat = spot;
+    marker.position.set(spot.x, SEAT_HEIGHT + 0.17, spot.z); // 표시는 앉을 자리 위에 찍는다
     return;
   }
-  const hit = raycaster.intersectObject(ground)[0];
-  if (!hit) return;
-  walkTo(hit.point.x, hit.point.z);
+  if (!touched && hit) walkTo(hit.point.x, hit.point.z);
 });
 
 function blocked(x, z) {

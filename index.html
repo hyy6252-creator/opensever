@@ -9,8 +9,7 @@
     html, body { margin: 0; height: 100%; overflow: hidden; background: #a8dcf0; }
     body { word-break: keep-all; overflow-wrap: anywhere; }
     canvas { display: block; touch-action: none; }
-    body > canvas:not(#minimap) { cursor: grab; }
-    body > canvas:not(#minimap):active { cursor: grabbing; }
+    canvas.dragging { cursor: grabbing; }
     #help {
       position: fixed; left: 12px; top: 12px; padding: 10px 14px;
       background: rgba(255, 255, 255, .85); border-radius: 12px;
