@@ -7,6 +7,7 @@ const TABS = [
   { name: '머리', keys: ['hair', 'hairColor'] },
   { name: '모자', keys: ['hat', 'hatColor'] },
   { name: '옷', keys: ['shirt', 'bottom', 'pants'] },
+  { name: '장식', keys: ['item'] },
 ];
 const NO_HAT = OPTIONS.hat.values.indexOf('없음');
 
@@ -16,6 +17,7 @@ const THUMBNAILS = {
   bottom: { turn: 0.35, height: 1.1, distance: 5 },
   hair: { turn: 0.75, height: 1.86, distance: 2.8, override: { hat: NO_HAT } },
   hat: { turn: 0.45, height: 2.02, distance: 2.9 },
+  item: { turn: -0.45, height: 1.32, distance: 2.1 },
 };
 
 function createView(canvas) {

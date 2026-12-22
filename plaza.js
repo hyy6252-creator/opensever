@@ -26,6 +26,7 @@ function floorTexture() {
 export function buildPlaza({ scene, mesh, box, circles, rects, label }) {
   const seats = []; // 앉을 수 있는 자리
   const seatObjects = []; // 눌러서 앉는 가구
+  const movers = []; // 움직이면서 길을 막는 것들의 위치
   // 모서리가 둥글고 매끈한 부품
   const finishes = new Map();
   const soft = (geometry, color, x, y, z, parent = scene, roughness = 0.75) => {
@@ -126,8 +127,8 @@ export function buildPlaza({ scene, mesh, box, circles, rects, label }) {
   };
 
   const animate = season.build({
-    scene, mesh, soft, glow, place, seatable, round, box, cylinder, sphere, circles, rects, label, bench, lamp,
+    scene, mesh, soft, glow, place, seatable, round, box, cylinder, sphere, circles, rects, movers, label, bench, lamp,
     radius: PLAZA_HALF,
   });
-  return { seats, seatObjects, animate };
+  return { seats, seatObjects, movers, animate };
 }

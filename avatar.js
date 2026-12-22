@@ -9,24 +9,31 @@ export const OPTIONS = {
   hair: { label: '머리 모양', values: ['짧은', '긴', '단발', '포니테일', '양갈래', '똥머리', '뾰족', '뽀글'] },
   hairColor: { label: '머리색', values: [0x6b4a32, 0x2d2d2d, 0xb5793f, 0xf2d27a, 0xd9534f, 0xff9ff3, 0x4a69bd, 0xdfe4ea] },
   bottom: { label: '하의', values: ['바지', '치마'] },
+  item: { label: '손에 든 것', values: ['없음', '호떡', '붕어빵', '마시멜로'] },
 };
 
 // 데이터베이스 규칙을 바꾸지 않으려고 players/{uid}/color 숫자 하나에
 // 아바타(아래 LOOK_RANGE 미만)와 앉기 여부, 점프 횟수(그 위)를 함께 담는다
 const BASE = 16; // 항목 하나에 넣을 수 있는 최대 선택지 수
 const KEYS = Object.keys(OPTIONS);
-const LOOK_RANGE = BASE ** KEYS.length;
+// 손에 든 것은 나중에 생겨서 점프 횟수보다도 위에 담는다. 예전 화면이 보낸 숫자도 그대로 읽힌다
+const PACKED = KEYS.filter((key) => key !== 'item');
+const LOOK_RANGE = BASE ** PACKED.length;
+const ITEM_UNIT = 2 ** 48;
 
 export function pack(look, jumps, sitting = false) {
-  return KEYS.reduce((code, key, i) => code + look[key] * BASE ** i, 0) + (jumps * 2 + (sitting ? 1 : 0)) * LOOK_RANGE;
+  return PACKED.reduce((code, key, i) => code + look[key] * BASE ** i, 0)
+    + ((jumps % 2048) * 2 + (sitting ? 1 : 0)) * LOOK_RANGE
+    + look.item * ITEM_UNIT;
 }
 
 export function unpack(code) {
   const look = {};
-  KEYS.forEach((key, i) => {
+  PACKED.forEach((key, i) => {
     look[key] = (Math.floor(code / BASE ** i) % BASE) % OPTIONS[key].values.length;
   });
-  const state = Math.floor(code / LOOK_RANGE);
+  look.item = Math.floor(code / ITEM_UNIT) % OPTIONS.item.values.length;
+  const state = Math.floor((code % ITEM_UNIT) / LOOK_RANGE);
   return { look, jumps: Math.floor(state / 2), sitting: state % 2 === 1 };
 }
 

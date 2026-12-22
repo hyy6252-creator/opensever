@@ -54,7 +54,7 @@ export function paintFloor(ctx, px, unit, radius) {
 }
 
 export function build(kit) {
-  const { scene, mesh, soft, glow, place, seatable, round, box, cylinder, sphere, circles, label, bench, lamp, radius } = kit;
+  const { scene, mesh, soft, glow, place, seatable, round, box, cylinder, sphere, circles, movers, label, bench, lamp, radius } = kit;
   const animations = [buildTree(kit)];
   const sprite = (material, size, x, y, z) => {
     const s = new THREE.Sprite(material);
@@ -236,7 +236,9 @@ export function build(kit) {
       soft(new THREE.TorusGeometry(0.24, 0.07, 10, 20), [0xd9363e, 0x3d8bd9, 0xf2b632][i], 0, 0.92, 0, g).rotation.x = Math.PI / 2;
       return g;
     });
-    animations.push((time) => penguins.forEach((g, i) => {
+    movers.push(...penguins.map((g) => g.position));
+    animations.push(() => penguins.forEach((g, i) => {
+      const time = Date.now() / 1000; // 모두의 화면에서 펭귄이 같은 자리에 있도록 시계를 쓴다
       const angle = time * (0.55 + i * 0.07) + i * 2.1;
       const r = 1.3 + i * 0.85;
       g.position.set(cx + Math.sin(angle) * r, 0, cz + Math.cos(angle) * r);

@@ -107,3 +107,95 @@ export function buildWardrobe(body, part) {
 
   return { hair, hats };
 }
+
+// 손에 드는 겨울 간식. 순서는 OPTIONS.item 과 같고 0 은 빈손이다.
+// add(색, 모양, x, y, z, 부모) 로 색이 정해진 부품을 만든다
+export function buildItems(hand, add) {
+  const items = Array.from({ length: 4 }, () => {
+    const g = new THREE.Group();
+    hand.add(g);
+    return g;
+  });
+  const [, hotteok, fish, mallow] = items;
+  const paper = 0xfbf3e4;
+  const red = 0xc9443f;
+  const blob = (parent, color, r, x, y, z, sx = 1, sy = 1, sz = 1) => {
+    const m = add(color, ball(r), x, y, z, parent);
+    m.scale.set(sx, sy, sz);
+    return m;
+  };
+  // 위가 벌어진 종이 봉투와 빨간 띠
+  const sleeve = (parent, y, width) => {
+    add(paper, cylinder(width, width * 0.72, 0.2, true), 0, y, 0, parent).scale.z = 0.55;
+    add(red, cylinder(width * 0.9, width * 0.84, 0.05, true), 0, y, 0, parent).scale.z = 0.6;
+  };
+
+  // 호떡: 도톰하게 부푼 반죽, 노릇하게 눌린 자국, 흘러나온 꿀과 씨앗
+  blob(hotteok, 0xe0a04c, 0.2, 0, 0.23, 0, 1, 1, 0.42);
+  add(0xc8802f, new THREE.TorusGeometry(0.17, 0.028, 8, 28), 0, 0.23, 0, hotteok);
+  for (const side of [-1, 1]) {
+    blob(hotteok, 0xb8691f, 0.12, 0.01, 0.25, side * 0.062, 1.1, 0.9, 0.25);
+    blob(hotteok, 0x8a4514, 0.05, -0.04, 0.28, side * 0.085, 1.3, 0.8, 0.25);
+    for (const [x, y] of [[0.07, 0.3], [0.1, 0.22], [-0.09, 0.2], [0.02, 0.34], [-0.1, 0.31]]) {
+      blob(hotteok, 0xfff0c4, 0.012, x, y, side * 0.088, 1.4, 1, 0.6);
+    }
+  }
+  blob(hotteok, 0x7a3c10, 0.035, 0.11, 0.17, 0.07, 0.8, 1.6, 0.7); // 꿀
+  sleeve(hotteok, 0.07, 0.19);
+
+  // 붕어빵: 옆모습 그대로 도톰하게 찍어 내고 비늘과 지느러미를 새긴다
+  const outline = new THREE.Shape();
+  outline.moveTo(0.24, 0);
+  outline.bezierCurveTo(0.23, 0.14, 0.02, 0.17, -0.12, 0.05);
+  outline.lineTo(-0.27, 0.13);
+  outline.quadraticCurveTo(-0.21, 0, -0.27, -0.13);
+  outline.lineTo(-0.12, -0.05);
+  outline.bezierCurveTo(0.02, -0.17, 0.23, -0.13, 0.24, 0);
+  const loaf = new THREE.ExtrudeGeometry(outline, {
+    depth: 0.05, bevelThickness: 0.04, bevelSize: 0.022, bevelSegments: 3, curveSegments: 14,
+  });
+  loaf.translate(0, 0, -0.025);
+  const bun = new THREE.Group();
+  bun.position.set(0.02, 0.27, 0);
+  bun.rotation.z = 0.35; // 머리를 살짝 들고 봉투에 꽂혀 있다
+  fish.add(bun);
+  add(0xd8953c, loaf, 0, 0, 0, bun);
+  const crust = 0xa8621f;
+  const arc = (radius, angle, x, y, z, turn) => {
+    add(crust, new THREE.TorusGeometry(radius, 0.009, 6, 14, angle), x, y, z, bun).rotation.z = turn;
+  };
+  for (const z of [-0.068, 0.068]) {
+    arc(0.11, 2.2, 0.02, 0, z, -1.1); // 아가미
+    for (const [x, y] of [[0.06, 0.045], [0.06, -0.045], [0.01, 0], [-0.04, 0.035], [-0.04, -0.035]]) {
+      arc(0.035, Math.PI, x, y, z, Math.PI / 2);
+    }
+    for (const dy of [-0.06, 0, 0.06]) {
+      add(crust, new THREE.BoxGeometry(0.09, 0.012, 0.008), -0.19, dy, z, bun).rotation.z = -dy * 5; // 꼬리 줄
+    }
+    blob(bun, 0xfff0c4, 0.03, 0.15, 0.035, z, 1, 1, 0.35);
+    blob(bun, 0x4a2a10, 0.017, 0.155, 0.035, z * 1.12, 1, 1, 0.5);
+    arc(0.028, 2, 0.2, -0.035, z * 0.9, 2.6); // 입
+  }
+  sleeve(fish, 0.09, 0.19);
+
+  // 마시멜로 꼬치: 모서리가 둥근 두 개를 끼우고 불에 그을린 자국을 남긴다
+  const pillow = new THREE.LatheGeometry(
+    [[0, -0.085], [0.07, -0.085], [0.102, -0.07], [0.115, -0.035], [0.115, 0.035], [0.102, 0.07], [0.07, 0.085], [0, 0.085]]
+      .map(([x, y]) => new THREE.Vector2(x, y)),
+    20,
+  );
+  add(0x8a5a3b, cylinder(0.02, 0.026, 0.86), 0, 0.2, 0, mallow);
+  add(0x8a5a3b, cone(0.02, 0.08, 8), 0, 0.67, 0, mallow);
+  add(0xffc9d9, pillow, 0, 0.29, 0, mallow).rotation.z = 0.08;
+  add(0xfff4e4, pillow, 0, 0.52, 0, mallow).rotation.z = -0.1;
+  for (const [y, color, deep] of [[0.29, 0xe89a86, 0xc9765a], [0.52, 0xdfa15c, 0xa8652b]]) {
+    for (const [angle, dy, size] of [[0.3, 0.02, 0.06], [1.5, -0.03, 0.045], [-1.1, -0.01, 0.05], [3, 0.03, 0.055]]) {
+      const patch = blob(mallow, color, size, Math.sin(angle) * 0.1, y + dy, Math.cos(angle) * 0.1, 1, 0.8, 0.3);
+      patch.rotation.y = angle;
+      const scorch = blob(mallow, deep, size * 0.45, Math.sin(angle) * 0.113, y + dy + 0.008, Math.cos(angle) * 0.113, 1.2, 0.7, 0.3);
+      scorch.rotation.y = angle;
+    }
+  }
+
+  return items;
+}

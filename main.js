@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { startNet } from './net.js';
 import { mergeStatic } from './optimize.js';
+const HOLD = -1.05; // 간식을 든 팔의 각도
 import { watchUpdates } from './update.js';
 import { createMinimap } from './minimap.js';
 import { findPath } from './path.js';
-import { buildWardrobe, COVERING_HATS } from './wardrobe.js';
+import { buildWardrobe, buildItems, COVERING_HATS } from './wardrobe.js';
 import { buildPlaza, PLAZA_HALF, SEAT_HEIGHT, palette } from './plaza.js';
 import { OPTIONS, pack, unpack, loadLook } from './avatar.js';
 import { setupAvatarEditor } from './avatar-editor.js';
@@ -214,8 +215,13 @@ function makeCharacter(look, parent = scene) {
   });
 
   const { hair, hats } = buildWardrobe(head, part);
+  // 오른손에 드는 것. 팔을 앞으로 올려도 간식은 똑바로 서 있게 반대로 기울인다
+  const hand = pivot(0, -0.53, arms[1]);
+  hand.rotation.x = -HOLD;
+  hand.position.x = 0.05; // 얼굴에 가리지 않게 살짝 바깥으로
+  const items = buildItems(hand, (color, geometry, x, y, z, parent) => mesh(geometry, color, x, y, z, parent));
 
-  const character = { root, figure, body, head, arms, legs, parts, hats, hair, male, female, trousers, skirt, walk: 0, air: 0, sitting: false, eyes, phase: Math.random() * 10 };
+  const character = { root, figure, body, head, arms, legs, parts, hats, hair, male, female, trousers, skirt, items, holding: false, walk: 0, air: 0, sitting: false, eyes, phase: Math.random() * 10 };
   for (const eye of eyes) eye.userData.open = eye.scale.y;
   root.traverse((m) => {
     if (m.isMesh) m.material = softMaterial(m.material.color.getHex());
@@ -237,6 +243,9 @@ function applyLook(character, look) {
   for (const m of character.female) m.visible = look.gender === 1;
   for (const m of character.trousers) m.visible = look.bottom === 0;
   for (const m of character.skirt) m.visible = look.bottom === 1;
+  character.items.forEach((item, i) => { item.visible = i === look.item; });
+  character.holding = look.item > 0;
+  character.arms[1].rotation.x = character.holding ? HOLD : 0;
   const woman = look.gender === 1;
   character.arms.forEach((arm, i) => { arm.position.x = (i ? 1 : -1) * (woman ? 0.26 : 0.36); });
   for (const leg of character.legs) leg.scale.set(woman ? 0.9 : 1.08, 1, woman ? 0.9 : 1.08);
@@ -265,6 +274,7 @@ function breathe(character, still, armRest = 0) {
     arm.rotation.z = side * (0.18 + breath * 0.028);
     if (still) arm.rotation.x = armRest + side * gaze * 0.06 + breath * 0.025;
   });
+  if (character.holding && !(character.air > 0)) character.arms[1].rotation.x = HOLD + breath * 0.025;
   const blinking = time % 3.7 < 0.13;
   for (const eye of character.eyes) eye.scale.y = eye.userData.open * (blinking ? 0.1 : 1);
 }
@@ -634,18 +644,19 @@ function blocked(x, z) {
     Math.abs(x - r.x) < r.hw + PLAYER_RADIUS && Math.abs(z - r.z) < r.hd + PLAYER_RADIUS);
 }
 
-// 다른 사람과의 충돌. 이미 겹쳐 있으면 멀어지는 쪽으로는 움직일 수 있다
+// 다른 사람, 펭귄과의 충돌. 이미 겹쳐 있으면 멀어지는 쪽으로는 움직일 수 있다
+const solids = () => [...[...remotes.values()].map((remote) => remote.root.position), ...movers];
 function bumps(x, z) {
-  return [...remotes.values()].some(({ root: { position: p } }) => {
+  return solids().some((p) => {
     const next = Math.hypot(x - p.x, z - p.z);
     return next < PLAYER_RADIUS * 2
       && next < Math.hypot(player.position.x - p.x, player.position.z - p.z);
   });
 }
 
-// 같은 자리에 접속하거나 상대가 걸어 들어오면 살짝 밀려난다
+// 같은 자리에 접속하거나 상대나 펭귄이 걸어 들어오면 살짝 밀려난다
 function separate(dt) {
-  for (const { root: { position: p } } of remotes.values()) {
+  for (const p of solids()) {
     let dx = player.position.x - p.x;
     let dz = player.position.z - p.z;
     let distance = Math.hypot(dx, dz);
@@ -770,7 +781,7 @@ function zoneLabel(text, x, y, z) {
   zoneLabels.push(sprite);
 }
 const zoneLabels = [];
-const { seats, seatObjects, animate: animatePlaza } = buildPlaza({ scene, mesh, box, circles, rects, label: zoneLabel });
+const { seats, seatObjects, movers, animate: animatePlaza } = buildPlaza({ scene, mesh, box, circles, rects, label: zoneLabel });
 
 const drawMinimap = createMinimap({ half: HALF, plaza: PLAZA_HALF, circles, rects });
 const clock = new THREE.Clock();
