@@ -18,7 +18,6 @@ export async function startNet(game) {
   const button = $('login-button');
   const nickname = $('nickname');
   const error = $('login-error');
-  overlay.hidden = false;
   button.disabled = true;
   game.setPaused(true);
 
@@ -32,15 +31,24 @@ export async function startNet(game) {
     const app = appApi.initializeApp(firebaseConfig);
     auth = authApi.getAuth(app);
     db = dbApi.getDatabase(app);
+    await auth.authStateReady();
+    // 새로고침해도 유지되고, 탭이나 브라우저를 닫으면 로그아웃된다
+    await authApi.setPersistence(auth, authApi.browserSessionPersistence);
   } catch (e) {
     console.error(e);
+    overlay.hidden = false;
     error.textContent = 'Firebase를 불러오지 못했어요. 설정값과 인터넷 연결을 확인해 주세요.';
     return;
   }
 
-  nickname.value = localStorage.getItem('nickname')
+  nickname.value = sessionStorage.getItem('nickname')
+    || localStorage.getItem('nickname')
     || `주민${Math.floor(1000 + Math.random() * 9000)}`;
   button.disabled = false;
+
+  // 이미 로그인한 상태면 로그인 화면 없이 바로 들어간다
+  if (auth.currentUser) join(auth.currentUser.uid);
+  else overlay.hidden = false;
 
   button.addEventListener('click', async () => {
     error.textContent = '';
@@ -61,6 +69,7 @@ export async function startNet(game) {
     // 구글 실명 대신 직접 정한 닉네임만 다른 사람에게 보인다
     const name = nickname.value.trim().slice(0, 12) || '주민';
     localStorage.setItem('nickname', name);
+    sessionStorage.setItem('nickname', name);
     const color = COLORS[[...uid].reduce((sum, c) => sum + c.charCodeAt(0), 0) % COLORS.length];
     game.setPlayerColor(color);
     game.setPaused(false);
