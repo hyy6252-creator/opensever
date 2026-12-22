@@ -391,6 +391,33 @@ function blocked(x, z) {
     Math.abs(x - r.x) < r.hw + PLAYER_RADIUS && Math.abs(z - r.z) < r.hd + PLAYER_RADIUS);
 }
 
+// 다른 사람과의 충돌. 이미 겹쳐 있으면 멀어지는 쪽으로는 움직일 수 있다
+function bumps(x, z) {
+  return [...remotes.values()].some(({ root: { position: p } }) => {
+    const next = Math.hypot(x - p.x, z - p.z);
+    return next < PLAYER_RADIUS * 2
+      && next < Math.hypot(player.position.x - p.x, player.position.z - p.z);
+  });
+}
+
+// 같은 자리에 접속하거나 상대가 걸어 들어오면 살짝 밀려난다
+function separate(dt) {
+  for (const { root: { position: p } } of remotes.values()) {
+    let dx = player.position.x - p.x;
+    let dz = player.position.z - p.z;
+    let distance = Math.hypot(dx, dz);
+    if (distance >= PLAYER_RADIUS * 2) continue;
+    if (distance < 0.001) {
+      const angle = Math.random() * Math.PI * 2;
+      [dx, dz, distance] = [Math.cos(angle), Math.sin(angle), 1];
+    }
+    const push = Math.min(4 * dt, PLAYER_RADIUS * 2);
+    const x = player.position.x + (dx / distance) * push;
+    const z = player.position.z + (dz / distance) * push;
+    if (!blocked(x, z)) player.position.set(x, 0, z);
+  }
+}
+
 const forward = new THREE.Vector3();
 const move = new THREE.Vector3();
 
@@ -421,11 +448,13 @@ function update(dt) {
   if (move.lengthSq() > 0) {
     // 축별로 검사해서 벽을 따라 미끄러지게 한다
     const nx = player.position.x + move.x * step;
-    if (!blocked(nx, player.position.z)) player.position.x = nx;
+    if (!blocked(nx, player.position.z) && !bumps(nx, player.position.z)) player.position.x = nx;
     const nz = player.position.z + move.z * step;
-    if (!blocked(player.position.x, nz)) player.position.z = nz;
+    if (!blocked(player.position.x, nz) && !bumps(player.position.x, nz)) player.position.z = nz;
     player.rotation.y = Math.atan2(move.x, move.z);
   }
+
+  separate(dt);
 
   const delta = player.position.clone().sub(before);
   const moving = delta.lengthSq() > 1e-8;
