@@ -43,6 +43,34 @@ controls.enableDamping = false; // 손을 뗀 뒤 미끄러지면 누르는 곳�
 controls.minDistance = 28;
 controls.maxDistance = 140;
 
+// 휠 한 칸에 한 단계씩 확대·축소한다 (두 손가락 벌리기는 OrbitControls 그대로)
+const ZOOM_LEVELS = [controls.minDistance, 42, 63, VIEW_DISTANCE, controls.maxDistance];
+let zoomGoal = null; // 옮겨 가는 중인 거리
+let wheelSum = 0;
+addEventListener('wheel', (e) => {
+  if (e.target !== renderer.domElement) return;
+  e.preventDefault();
+  e.stopPropagation(); // OrbitControls 의 연속 줌은 막는다
+  wheelSum += e.deltaY * (e.deltaMode === 1 ? 40 : 1); // 터치패드의 잘게 나뉜 값은 모아서 센다
+  if (Math.abs(wheelSum) < 50) return;
+  const out = wheelSum > 0;
+  wheelSum = 0;
+  const from = zoomGoal ?? controls.getDistance();
+  zoomGoal = (out ? ZOOM_LEVELS.find((d) => d > from + 1) : ZOOM_LEVELS.findLast((d) => d < from - 1)) ?? zoomGoal;
+}, { capture: true, passive: false });
+controls.addEventListener('start', () => { zoomGoal = null; }); // 손으로 옮기거나 벌리면 손을 따른다
+
+function stepZoom(dt) {
+  if (zoomGoal === null) return;
+  const offset = camera.position.clone().sub(controls.target);
+  let distance = THREE.MathUtils.lerp(offset.length(), zoomGoal, 1 - Math.exp(-16 * dt)); // 빠르게 가서 착 붙는다
+  if (Math.abs(distance - zoomGoal) < 0.1) {
+    distance = zoomGoal;
+    zoomGoal = null;
+  }
+  camera.position.copy(controls.target).add(offset.setLength(distance));
+}
+
 scene.add(new THREE.HemisphereLight(0xffffff, 0x88aa66, 1.4));
 const sun = new THREE.DirectionalLight(0xfff2d6, 1.8);
 sun.position.set(20, 30, 10);
@@ -788,7 +816,7 @@ mergeStatic(scene);
 // 걷거나 화면이 움직일 때는 매 프레임, 가만히 있을 때는 초당 30번만 그려 전력을 아낀다
 const IDLE_FRAME_MS = 1000 / 30;
 const moving = () => renderer.domElement.classList.contains('dragging')
-  || target !== null || keys.size > 0 || me.air > 0
+  || target !== null || keys.size > 0 || me.air > 0 || zoomGoal !== null
   || (following && Math.hypot(controls.target.x - player.position.x, controls.target.z - player.position.z) > 0.05)
   || [...remotes.values()].some((r) => r.air > 0 || r.root.position.distanceTo(r.goal) > 0.05);
 let lastFrame = 0;
@@ -797,6 +825,7 @@ renderer.setAnimationLoop((now) => {
   if (!moving() && now - lastFrame < IDLE_FRAME_MS - 4) return;
   lastFrame = now;
   const dt = Math.min(clock.getDelta(), 0.05);
+  stepZoom(dt);
   update(dt);
   updateRemotes(dt);
   expireBubbles();
