@@ -6,7 +6,12 @@ export const OPTIONS = {
   hatColor: { label: '모자색', values: [0x2e9e8f, 0xe4695e, 0x3b3b98, 0xf6b93b, 0x2d2d2d, 0x8a5a3b, 0xff9ff3, 0xf5f6fa] },
   skin: { label: '피부', values: [0xffd9b3, 0xf1c27d, 0xc68642, 0x8d5524] },
   gender: { label: '성별', values: ['남', '여'] },
-  hair: { label: '머리 모양', values: ['짧은', '긴', '단발', '포니테일', '양갈래', '똥머리', '뾰족', '뽀글'] },
+  // 저장된 번호가 바뀌지 않도록 새 머리는 뒤에만 덧붙인다 (최대 16가지). groups 는 고르는 화면의 묶음이다
+  hair: {
+    label: '머리 모양',
+    values: ['크롭컷', '긴 생머리', '단발', '포니테일', '양갈래', '똥머리', '뾰족', '뽀글', '울프컷', '웨이브', '히메컷', '쉼표머리', '가르마펌', 'C컬 단발'],
+    groups: [['짧은 머리', [0, 11, 12, 6]], ['중간 길이', [2, 13, 8, 7]], ['긴 머리', [1, 9, 10]], ['묶은 머리', [3, 4, 5]]],
+  },
   hairColor: { label: '머리색', values: [0x6b4a32, 0x2d2d2d, 0xb5793f, 0xf2d27a, 0xd9534f, 0xff9ff3, 0x4a69bd, 0xdfe4ea] },
   bottom: { label: '하의', values: ['바지', '치마'] },
   item: { label: '손에 든 것', values: ['없음', '호떡', '붕어빵', '마시멜로', '핫초코'] },

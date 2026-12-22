@@ -69,7 +69,8 @@ export function setupAvatarEditor({ look, makeCharacter, applyLook, breathe, onC
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     // 좁은 화면에서도 온몸이 보이도록 거리를 늘린다
-    const distance = 6.4 * Math.max(1, 0.7 / camera.aspect);
+    // 낮은 화면에서는 아래 보기 버튼에 발이 가리지 않게 더 물러선다
+    const distance = 6.4 * Math.max(1, 0.7 / camera.aspect, height < 320 ? 1.3 : 1);
     camera.position.set(0, 1.7, distance);
     camera.lookAt(0, 1.3, 0);
     camera.updateProjectionMatrix();
@@ -90,32 +91,38 @@ export function setupAvatarEditor({ look, makeCharacter, applyLook, breathe, onC
   function drawOptions() {
     const scroll = body.scrollTop;
     body.replaceChildren(...TABS[tab].keys.map((key) => {
-      const { label, values } = OPTIONS[key];
+      const { label, values, groups } = OPTIONS[key];
       const section = document.createElement('section');
       const title = document.createElement('h3');
       title.textContent = label;
-      const list = document.createElement('div');
-      list.className = THUMBNAILS[key] ? 'tiles' : 'swatches';
-      values.forEach((value, i) => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.dataset.choice = `${key}-${i}`;
-        button.ariaPressed = String(look[key] === i);
-        if (THUMBNAILS[key]) {
-          const image = document.createElement('img');
-          image.src = thumbnail(key, i);
-          image.alt = '';
-          const name = document.createElement('span');
-          name.textContent = value;
-          button.append(image, name);
-        } else {
-          button.style.background = `#${value.toString(16).padStart(6, '0')}`;
-          button.ariaLabel = `${label} ${i + 1}`;
-        }
-        button.addEventListener('click', () => choose(key, i));
-        list.append(button);
-      });
-      section.append(title, list);
+      section.append(title);
+      // 묶음이 있으면 작은 제목을 달아 나눠 보여준다
+      for (const [name, indexes] of groups ?? [[null, values.map((_, i) => i)]]) {
+        if (name) section.append(Object.assign(document.createElement('h4'), { textContent: name }));
+        const list = document.createElement('div');
+        list.className = THUMBNAILS[key] ? 'tiles' : 'swatches';
+        indexes.forEach((i) => {
+          const value = values[i];
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.dataset.choice = `${key}-${i}`;
+          button.ariaPressed = String(look[key] === i);
+          if (THUMBNAILS[key]) {
+            const image = document.createElement('img');
+            image.src = thumbnail(key, i);
+            image.alt = '';
+            const caption = document.createElement('span');
+            caption.textContent = value;
+            button.append(image, caption);
+          } else {
+            button.style.background = `#${value.toString(16).padStart(6, '0')}`;
+            button.ariaLabel = `${label} ${i + 1}`;
+          }
+          button.addEventListener('click', () => choose(key, i));
+          list.append(button);
+        });
+        section.append(list);
+      }
       return section;
     }));
     body.scrollTop = scroll;
@@ -149,6 +156,21 @@ export function setupAvatarEditor({ look, makeCharacter, applyLook, breathe, onC
   });
   canvas.addEventListener('pointerup', () => { dragX = null; });
   canvas.addEventListener('pointercancel', () => { dragX = null; });
+
+  for (const button of document.querySelectorAll('#avatar-views button')) {
+    button.addEventListener('click', () => { turn = Number(button.dataset.turn); });
+  }
+
+  // 창 바깥의 어두운 곳을 누르면 닫힌다 (안에서 끌다가 밖에서 놓은 것은 제외)
+  let pressedOutside = false;
+  const outside = (e) => {
+    const box = dialog.getBoundingClientRect();
+    return e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom;
+  };
+  dialog.addEventListener('pointerdown', (e) => { pressedOutside = e.target === dialog && outside(e); });
+  dialog.addEventListener('click', (e) => {
+    if (pressedOutside && e.target === dialog && outside(e)) dialog.close();
+  });
 
   document.getElementById('avatar-button').addEventListener('click', (e) => {
     e.currentTarget.blur();

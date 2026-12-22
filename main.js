@@ -122,6 +122,15 @@ const JUMP_TIME = 0.6; // 초
 const JUMP_HEIGHT = 1.4;
 const SIT_DROP = 0.58;
 
+// 머리카락은 꼭짓점 색으로 윤기를 낸다
+const hairMaterials = new Map();
+function hairMaterial(color) {
+  if (!hairMaterials.has(color)) {
+    hairMaterials.set(color, new THREE.MeshStandardMaterial({ color, roughness: 0.6, side: THREE.DoubleSide, vertexColors: true }));
+  }
+  return hairMaterials.get(color);
+}
+
 function makeCharacter(look, parent = scene) {
   const root = new THREE.Group();
   root.userData.dynamic = true;
@@ -232,11 +241,14 @@ function makeCharacter(look, parent = scene) {
 
 function applyLook(character, look) {
   for (const [kind, meshes] of Object.entries(character.parts)) {
-    for (const m of meshes) m.material = softMaterial(OPTIONS[kind].values[look[kind]]);
+    const finish = kind === 'hairColor' ? hairMaterial : softMaterial;
+    for (const m of meshes) m.material = finish(OPTIONS[kind].values[look[kind]]);
   }
   character.hats.forEach((hat, i) => { hat.visible = i === look.hat; });
   character.hair.forEach(({ base, top }, i) => {
     base.visible = i === look.hair;
+    // 모자를 눌러쓰면 머리카락도 살짝 눌린다
+    for (const piece of base.children) piece.scale.setScalar(COVERING_HATS.has(look.hat) ? 0.97 : 1);
     top.visible = i === look.hair && !COVERING_HATS.has(look.hat);
   });
   for (const m of character.male) m.visible = look.gender === 0;

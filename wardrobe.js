@@ -1,5 +1,6 @@
 // 머리 모양과 모자. 배열 순서는 avatar.js 의 OPTIONS.hair, OPTIONS.hat 과 같다.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // 정수리를 덮는 모자: 앞머리, 똥머리처럼 위로 솟은 부분을 숨긴다
 export const COVERING_HATS = new Set([0, 1, 2, 4, 9]);
@@ -12,6 +13,228 @@ const cylinder = (top, bottom, height, open = false) =>
   new THREE.CylinderGeometry(top, bottom, height, 20, 1, open);
 const SIDES = [-1, 1];
 
+// ───── 머리카락 ─────
+// 모양은 모두 머리 중심(HEAD_Y)을 원점으로 만든다. 윤기와 결은 꼭짓점 색(밝기)으로 그린다
+export const HEAD_Y = 1.84;
+const RADIUS = 0.445;
+const { clamp, lerp, smoothstep } = THREE.MathUtils;
+
+function shade(geometry, brightness) {
+  const position = geometry.attributes.position;
+  const colors = new Float32Array(position.count * 3);
+  for (let i = 0; i < position.count; i++) {
+    colors.fill(brightness(position.getX(i), position.getY(i), position.getZ(i)), i * 3, i * 3 + 3);
+  }
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return geometry;
+}
+
+// 정수리 아래에 둥근 윤기 띠가 돌고, 끝으로 갈수록 살짝 짙어진다
+const gloss = (x, y, z) => {
+  const around = Math.atan2(x, z);
+  const ring = Math.exp(-(((y - 0.24 - 0.012 * Math.sin(around * 17)) / 0.045) ** 2));
+  return 0.94 + 0.05 * Math.sin(around * 29 + y * 4) + 0.5 * ring + clamp(y, -0.6, 0) * 0.3;
+};
+
+// 머리를 감싸 흘러내리는 매끈한 한 장. 각도 0 은 얼굴 쪽이다
+// hem(각도): 그 방향에서 머리카락이 끝나는 높이
+function drape({ hem, flare = 0, tuck = 0.1, volume = () => 1 }) {
+  const columns = 112;
+  const rows = 36;
+  const positions = [];
+  const index = [];
+  for (let i = 0; i <= columns; i++) {
+    const around = (i / columns) * Math.PI * 2 - Math.PI;
+    const bottom = hem(around);
+    // 정수리에서 끝까지의 길이를 따라 고르게 나눈다
+    const over = Math.acos(clamp(bottom / RADIUS, 0, 1)) * RADIUS;
+    const hang = Math.max(0, -bottom);
+    for (let j = 0; j <= rows; j++) {
+      const walked = (j / rows) * (over + hang);
+      let y;
+      let r;
+      if (walked <= over) {
+        const down = walked / RADIUS;
+        y = Math.cos(down) * RADIUS;
+        r = Math.sin(down) * RADIUS;
+      } else {
+        const t = (walked - over) / hang;
+        y = -(walked - over);
+        r = RADIUS * (1 + flare * t * t);
+      }
+      const t = j / rows;
+      const puff = volume(around, y, t);
+      r *= (1 - tuck * smoothstep(t, 0.78, 1)) * puff;
+      if (y > 0) y *= puff;
+      r *= 1 + 0.014 * Math.sin(around * 23) * t; // 결
+      positions.push(Math.sin(around) * r, y * 0.975, Math.cos(around) * r * 0.97);
+    }
+  }
+  for (let i = 0; i < columns; i++) {
+    for (let j = 0; j < rows; j++) {
+      const at = i * (rows + 1) + j;
+      const next = at + rows + 1;
+      index.push(at, at + 1, next, next, at + 1, next + 1);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((positions.length / 3) * 2), 2));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  return shade(geometry, gloss);
+}
+
+// 얼굴 쪽은 앞머리 높이, 옆과 뒤는 기장을 따르는 끝선
+const cut = ({ bangs, side, back, face = 0.95, tips = 0.02 }) => (around) => {
+  const turn = Math.abs(around);
+  const length = lerp(side, back, smoothstep(turn, 1.4, 2.4)) - tips * Math.abs(Math.sin(around * 9));
+  return lerp(bangs(around), length, smoothstep(turn, face, face + 0.3));
+};
+// 긴 머리는 귀를 덮도록 귀 둘레만 살짝 부풀린다
+const overEars = (around, y) => 1 + 0.09 * Math.exp(-(((Math.abs(around) - 1.57) / 0.45) ** 2) - ((y + 0.02) / 0.17) ** 2);
+const parted = (around) => 0.29 - 0.18 * Math.min(1, Math.abs(around)) ** 1.6; // 가운데 가르마
+const swept = (around) => 0.2 + 0.1 * clamp(around, -1, 1) - 0.025 * Math.abs(Math.sin(around * 7)); // 옆으로 넘긴 앞머리
+const straight = (around) => 0.15 + 0.03 * Math.abs(around) - 0.018 * Math.abs(Math.sin(around * 11)); // 일자 앞머리
+
+// 묶거나 뻗친 머리 한 갈래: 가운데가 부풀고 끝이 뾰족해진다
+function strand(points, thick, belly = 0.5) {
+  const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
+  const rings = 24;
+  const sides = 16;
+  const geometry = new THREE.TubeGeometry(curve, rings, 1, sides);
+  const position = geometry.attributes.position;
+  const v = new THREE.Vector3();
+  for (let i = 0; i <= rings; i++) {
+    const t = i / rings;
+    const center = curve.getPointAt(t);
+    const radius = thick * (t < belly ? lerp(0.6, 1, Math.sin((t / belly) * Math.PI / 2)) : Math.cos(((t - belly) / (1 - belly)) * Math.PI / 2) ** 0.7) + 0.004;
+    for (let j = 0; j <= sides; j++) {
+      const at = i * (sides + 1) + j;
+      v.fromBufferAttribute(position, at).sub(center).multiplyScalar(radius * (1 + 0.04 * Math.sin(j * 2.4))).add(center);
+      position.setXYZ(at, v.x, v.y, v.z);
+    }
+  }
+  geometry.computeVertexNormals();
+  return shade(geometry, (x, y) => 0.98 + 0.25 * Math.exp(-(((y - 0.05) / 0.07) ** 2)));
+}
+
+const smooth = (geometry) => shade(geometry, () => 1);
+const tie = (x, y, z, radius, rx, ry = 0) => smooth(new THREE.TorusGeometry(radius, 0.032, 10, 28).rotateX(rx).rotateY(ry).translate(x, y, z));
+const mirrored = (make) => [-1, 1].flatMap(make);
+
+let cache = null; // 모든 캐릭터가 같은 모양을 함께 쓴다
+function hairShapes() {
+  if (cache) return cache;
+
+  const tied = (bangs) => drape({ hem: cut({ bangs, side: -0.04, back: -0.22, tips: 0 }), tuck: 0.03 });
+
+  const styles = [
+    // 짧은 머리
+    { base: [drape({ hem: cut({ bangs: swept, side: 0, back: -0.24, tips: 0.035 }), tuck: 0.05, volume: (a, y) => 1 + 0.03 * smoothstep(y, 0, 0.35) })] },
+    // 긴 머리
+    { base: [drape({ hem: cut({ bangs: parted, side: -0.56, back: -0.66, face: 0.9, tips: 0.035 }), flare: 0.07, tuck: 0.12, volume: overEars })] },
+    // 단발
+    { base: [drape({ hem: cut({ bangs: straight, side: -0.27, back: -0.3, face: 0.92, tips: 0.008 }), flare: 0.14, tuck: 0.2, volume: overEars })] },
+    // 포니테일
+    {
+      base: [tied(swept), tie(0, 0.17, -0.45, 0.085, 1.1),
+        strand([[0, 0.17, -0.42], [0, 0.22, -0.62], [0.02, -0.08, -0.68], [0.06, -0.52, -0.55]], 0.17, 0.45)],
+    },
+    // 양갈래
+    {
+      base: [tied(parted), ...mirrored((s) => [
+        tie(s * 0.45, 0.04, -0.09, 0.07, Math.PI / 2, s * 1.2),
+        strand([[s * 0.41, 0.06, -0.09], [s * 0.54, 0.01, -0.1], [s * 0.55, -0.32, -0.08], [s * 0.47, -0.68, -0.03]], 0.115, 0.3),
+      ])],
+    },
+    // 똥머리
+    {
+      base: [tied(parted), ...mirrored((s) => [strand([[s * 0.38, 0.16, 0.19], [s * 0.45, -0.04, 0.17], [s * 0.41, -0.24, 0.17]], 0.035, 0.35)])],
+      top: [shade(new THREE.SphereGeometry(0.2, 32, 22).scale(1.05, 0.82, 1).translate(0, 0.36, -0.27), gloss), tie(0, 0.3, -0.23, 0.155, Math.PI / 2 - 0.65)],
+    },
+    // 뾰족 머리
+    {
+      base: [drape({
+        hem: cut({ bangs: (a) => 0.25 + 0.05 * a - 0.03 * Math.abs(Math.sin(a * 7)), side: -0.02, back: -0.2, tips: 0.07 }),
+        tuck: 0.02,
+        volume: (a, y) => 1 + smoothstep(y, 0.05, 0.3) * (0.06 + 0.3 * Math.max(0, Math.sin(a * 6 + y * 14)) ** 3 * (1 - smoothstep(y, 0.41, 0.445)) + 0.1 * Math.max(0, Math.cos(a))),
+      })],
+    },
+    // 뽀글 머리
+    {
+      base: [drape({
+        hem: cut({ bangs: (a) => 0.2 - 0.035 * Math.abs(Math.sin(a * 8)), side: -0.26, back: -0.34, tips: 0.05 }),
+        flare: 0.12,
+        tuck: 0.16,
+        volume: (a, y, t) => overEars(a, y) + (0.04 + 0.09 * Math.abs(Math.sin(a * 8 + Math.sin(y * 9)) * Math.sin(y * 17))) * smoothstep(t, 0, 0.2),
+      })],
+    },
+    // 울프컷: 위는 풍성하고 뒷목으로 가늘게 흘러내린다
+    {
+      base: [drape({
+        hem: cut({ bangs: (a) => 0.17 + 0.05 * Math.abs(a) - 0.05 * Math.abs(Math.sin(a * 8)), side: -0.16, back: -0.56, tips: 0.11 }),
+        flare: 0.1,
+        tuck: 0.06,
+        volume: (a, y) => overEars(a, y) + 0.07 * smoothstep(y, 0.05, 0.3),
+      })],
+    },
+    // 웨이브: 물결치는 긴 머리
+    {
+      base: [drape({
+        hem: cut({ bangs: parted, side: -0.56, back: -0.66, face: 0.9, tips: 0.05 }),
+        flare: 0.1,
+        tuck: 0.14,
+        volume: (a, y) => overEars(a, y) + 0.085 * Math.sin(y * 24 + Math.sin(a * 5)) * smoothstep(-y, 0, 0.16),
+      })],
+    },
+    // 히메컷: 일자 앞머리, 볼 옆은 반듯하게 자르고 뒤는 길게
+    {
+      base: [drape({
+        hem: (a) => {
+          const turn = Math.abs(a);
+          const cheek = lerp(straight(a), -0.2, smoothstep(turn, 0.86, 0.98));
+          return lerp(cheek, -0.64, smoothstep(turn, 1.42, 1.56));
+        },
+        flare: 0.05,
+        tuck: 0.05,
+        volume: overEars,
+      })],
+    },
+    // 쉼표머리: 앞머리 한 가닥이 쉼표처럼 말려 내려온다
+    {
+      base: [
+        drape({ hem: cut({ bangs: (a) => 0.27 + 0.03 * a, side: 0, back: -0.23, tips: 0.02 }), tuck: 0.05 }),
+        strand([[-0.17, 0.39, 0.17], [0.03, 0.37, 0.33], [0.2, 0.27, 0.36], [0.22, 0.15, 0.385], [0.13, 0.11, 0.4]], 0.09, 0.45),
+      ],
+    },
+    // 가르마펌: 가운데를 갈라 굽실하게 넘긴 짧은 머리
+    {
+      base: [drape({
+        hem: cut({ bangs: (a) => 0.27 - 0.19 * Math.exp(-(((Math.abs(a) - 0.62) / 0.34) ** 2)), side: -0.06, back: -0.25, tips: 0.04 }),
+        flare: 0.1,
+        tuck: 0.12,
+        volume: (a, y) => 1 + smoothstep(0.32 - y, 0, 0.2) * (0.05 + 0.04 * Math.sin(y * 28 + a * 4)) + 0.04 * smoothstep(y, 0.2, 0.4),
+      })],
+    },
+    // C컬 단발: 어깨 위에서 끝이 안으로 동그랗게 말린다
+    {
+      base: [drape({
+        hem: cut({ bangs: swept, side: -0.4, back: -0.43, face: 0.92, tips: 0 }),
+        flare: 0.3,
+        tuck: 0.36,
+        volume: overEars,
+      })],
+    },
+  ];
+
+  cache = styles.map(({ base, top }) => ({
+    base: mergeGeometries(base),
+    top: top ? mergeGeometries(top) : null,
+  }));
+  return cache;
+}
+
 // part(색 종류, 모양, x, y, z, 부모) 로 색이 바뀌는 부품을 만든다
 export function buildWardrobe(body, part) {
   const group = () => {
@@ -20,51 +243,13 @@ export function buildWardrobe(body, part) {
     return g;
   };
 
-  const hair = Array.from({ length: 8 }, () => ({ base: group(), top: group() }));
-  const add = (parent, geometry, position, scale = [1, 1, 1], rotation = [0, 0, 0]) => {
-    const m = part('hairColor', geometry, ...position, parent);
-    m.scale.set(...scale);
-    m.rotation.set(...rotation);
-    return m;
-  };
-  // 공통: 두피, 뒷머리, 앞머리
-  hair.forEach(({ base, top }) => {
-    add(base, cap(0.42, 0.4), [0, 1.85, -0.02], [1, 1, 1], [-0.35, 0, 0]);
-    add(base, ball(0.36), [0, 1.84, -0.09], [1.12, 0.98, 0.85]);
-    for (const side of [-1, 0, 1]) {
-      add(top, ball(0.14), [side * 0.18, 2.12 - Math.abs(side) * 0.05, 0.25], [1.1, 0.65, 0.8]);
-    }
+  // 한 덩어리로 합쳐 둔 모양을 쓰므로 가닥이 많아도 그리는 횟수는 늘지 않는다
+  const hair = hairShapes().map(({ base, top }) => {
+    const style = { base: group(), top: group() };
+    part('hairColor', base, 0, HEAD_Y, 0, style.base);
+    if (top) part('hairColor', top, 0, HEAD_Y, 0, style.top);
+    return style;
   });
-
-  const [, long, bob, pony, twin, bun, spiky, curly] = hair;
-  add(long.base, ball(0.36), [0, 1.62, -0.17], [1.2, 1.35, 0.72]);
-  for (const s of SIDES) add(long.base, capsule(0.09, 0.34), [s * 0.37, 1.6, -0.04]);
-
-  add(bob.base, ball(0.4), [0, 1.78, -0.1], [1.16, 1, 0.85]);
-  for (const s of SIDES) add(bob.base, ball(0.16), [s * 0.36, 1.68, 0.02], [0.8, 1.35, 1]);
-
-  add(pony.base, ball(0.11), [0, 2.04, -0.42]);
-  add(pony.base, capsule(0.13, 0.4), [0, 1.76, -0.54], [1, 1, 1], [0.4, 0, 0]);
-
-  for (const s of SIDES) {
-    add(twin.base, ball(0.1), [s * 0.42, 1.98, -0.12]);
-    add(twin.base, capsule(0.11, 0.36), [s * 0.55, 1.68, -0.12], [1, 1, 1], [0, 0, s * 0.35]);
-  }
-
-  add(bun.top, ball(0.2), [0, 2.32, -0.1]);
-
-  for (const [x, y, z] of [[0, 2.3, 0.05], [-0.22, 2.23, 0.08], [0.22, 2.23, 0.08],
-    [-0.15, 2.23, -0.2], [0.15, 2.23, -0.2], [0, 2.14, -0.34]]) {
-    add(spiky.top, cone(0.13, 0.3, 8), [x, y, z], [1, 1, 1], [z * 1.6, 0, -x * 1.8]);
-  }
-
-  for (const [x, y, z] of [[-0.4, 1.95, 0], [0.4, 1.95, 0], [-0.36, 1.72, -0.18], [0.36, 1.72, -0.18],
-    [-0.28, 2.02, -0.32], [0.28, 2.02, -0.32], [0, 1.9, -0.42], [-0.16, 1.68, -0.38], [0.16, 1.68, -0.38]]) {
-    add(curly.base, ball(0.17), [x, y, z]);
-  }
-  for (const [x, y, z] of [[0, 2.27, 0.02], [-0.26, 2.19, 0.05], [0.26, 2.19, 0.05], [0, 2.2, -0.24]]) {
-    add(curly.top, ball(0.18), [x, y, z]);
-  }
 
   const hats = Array.from({ length: 10 }, group);
   const [coneHat, ballCap, brim, , beanie, crown, ribbon, headphones, catEars, topHat] = hats;
@@ -93,9 +278,9 @@ export function buildWardrobe(body, part) {
   }
   wear(ribbon, ball(0.06), 0.22, 2.24, 0.14);
 
-  wear(headphones, new THREE.TorusGeometry(0.46, 0.04, 8, 24, Math.PI), 0, 1.86, -0.02);
+  wear(headphones, new THREE.TorusGeometry(0.52, 0.04, 8, 24, Math.PI), 0, 1.86, -0.02);
   for (const s of SIDES) {
-    wear(headphones, cylinder(0.15, 0.15, 0.12), s * 0.45, 1.83, -0.02).rotation.z = Math.PI / 2;
+    wear(headphones, cylinder(0.15, 0.15, 0.12), s * 0.52, 1.83, -0.02).rotation.z = Math.PI / 2;
   }
 
   for (const s of SIDES) {
