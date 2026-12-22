@@ -15,7 +15,7 @@
       background: rgba(255, 255, 255, .85); border-radius: 12px;
       font: 13px/1.6 system-ui, sans-serif; color: #333; user-select: none;
     }
-    #help b { font-size: 15px; }
+    #help:has(#status:empty) { display: none; } /* 보여줄 것이 없으면 상자도 숨긴다 */
     #status { color: #2e7d6b; font-weight: 600; }
     #chat {
       position: fixed; left: 12px; bottom: 12px; width: min(320px, calc(100vw - 24px));
@@ -106,14 +106,7 @@
   </script>
 </head>
 <body>
-  <div id="help">
-    <b>몽글 마을</b><br>
-    이동: WASD / 방향키, 또는 바닥 클릭<br>
-    달리기: Shift · 점프: Space · 앉기: C<br>
-    벤치·소파·의자를 누르면 앉아요<br>
-    화면 옮기기: 끌기 · 확대·축소: 휠 또는 두 손가락
-    <div id="status"></div>
-  </div>
+  <div id="help"><div id="status"></div></div>
   <canvas id="minimap" aria-label="미니맵"></canvas>
   <dialog id="avatar" aria-label="아바타 꾸미기">
     <div id="avatar-stage">
