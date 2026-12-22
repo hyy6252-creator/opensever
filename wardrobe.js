@@ -111,12 +111,12 @@ export function buildWardrobe(body, part) {
 // 손에 드는 겨울 간식. 순서는 OPTIONS.item 과 같고 0 은 빈손이다.
 // add(색, 모양, x, y, z, 부모) 로 색이 정해진 부품을 만든다
 export function buildItems(hand, add) {
-  const items = Array.from({ length: 4 }, () => {
+  const items = Array.from({ length: 5 }, () => {
     const g = new THREE.Group();
     hand.add(g);
     return g;
   });
-  const [, hotteok, fish, mallow] = items;
+  const [, hotteok, fish, mallow, cocoa] = items;
   const paper = 0xfbf3e4;
   const red = 0xc9443f;
   const blob = (parent, color, r, x, y, z, sx = 1, sy = 1, sz = 1) => {
@@ -188,6 +188,21 @@ export function buildItems(hand, add) {
   add(0x8a5a3b, cone(0.02, 0.08, 8), 0, 0.67, 0, mallow);
   add(0xffffff, pillow, 0, 0.29, 0, mallow).rotation.z = 0.08;
   add(0xffffff, pillow, 0, 0.52, 0, mallow).rotation.z = -0.1;
+
+  // 핫초코: 빨간 머그컵에 마시멜로를 띄우고 지팡이 사탕을 꽂았다
+  add(red, cylinder(0.15, 0.135, 0.27, true), 0, 0.2, 0, cocoa);
+  add(red, cylinder(0.135, 0.135, 0.02), 0, 0.075, 0, cocoa);
+  add(paper, cylinder(0.149, 0.145, 0.055, true), 0, 0.19, 0, cocoa);
+  add(paper, new THREE.TorusGeometry(0.147, 0.016, 8, 24), 0, 0.335, 0, cocoa).rotation.x = Math.PI / 2;
+  add(red, new THREE.TorusGeometry(0.075, 0.024, 8, 18, Math.PI), 0.145, 0.2, 0, cocoa).rotation.z = -Math.PI / 2; // 손잡이
+  add(0x5a2f18, cylinder(0.138, 0.138, 0.02), 0, 0.31, 0, cocoa); // 초코
+  for (const [x, z, turn] of [[-0.05, 0.04, 0.4], [0.05, 0.05, 1.3], [0, -0.05, 2.2]]) {
+    add(0xffffff, cylinder(0.042, 0.042, 0.055), x, 0.345, z, cocoa).rotation.set(0.25, turn, 0.2);
+  }
+  add(0xffffff, capsule(0.022, 0.24), -0.08, 0.4, -0.02, cocoa).rotation.z = 0.3;
+  for (const t of [-0.07, 0, 0.07]) {
+    add(red, cylinder(0.025, 0.025, 0.022), -0.08 - t * 0.295, 0.4 + t * 0.955, -0.02, cocoa).rotation.z = 0.3;
+  }
 
   return items;
 }

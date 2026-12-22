@@ -9,7 +9,7 @@ export const OPTIONS = {
   hair: { label: '머리 모양', values: ['짧은', '긴', '단발', '포니테일', '양갈래', '똥머리', '뾰족', '뽀글'] },
   hairColor: { label: '머리색', values: [0x6b4a32, 0x2d2d2d, 0xb5793f, 0xf2d27a, 0xd9534f, 0xff9ff3, 0x4a69bd, 0xdfe4ea] },
   bottom: { label: '하의', values: ['바지', '치마'] },
-  item: { label: '손에 든 것', values: ['없음', '호떡', '붕어빵', '마시멜로'] },
+  item: { label: '손에 든 것', values: ['없음', '호떡', '붕어빵', '마시멜로', '핫초코'] },
 };
 
 // 데이터베이스 규칙을 바꾸지 않으려고 players/{uid}/color 숫자 하나에
