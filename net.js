@@ -4,7 +4,6 @@ import { startChat } from './chat.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/12.7.0';
 const SEND_INTERVAL = 100; // ms
-const COLORS = [0xff9f43, 0xef5777, 0x575fcf, 0x0be881, 0xffd32a, 0x34ace0];
 
 const $ = (id) => document.getElementById(id);
 
@@ -70,8 +69,6 @@ export async function startNet(game) {
     const name = nickname.value.trim().slice(0, 12) || '주민';
     localStorage.setItem('nickname', name);
     sessionStorage.setItem('nickname', name);
-    const color = COLORS[[...uid].reduce((sum, c) => sum + c.charCodeAt(0), 0) % COLORS.length];
-    game.setPlayerColor(color);
     game.setPaused(false);
     overlay.hidden = true;
 
@@ -89,7 +86,7 @@ export async function startNet(game) {
 
     const send = (force) => {
       if (!connected) return;
-      const { x, z, r } = game.getState();
+      const { x, z, r, color } = game.getState();
       const state = { name, color, x: +x.toFixed(2), z: +z.toFixed(2), r: +r.toFixed(2) };
       const json = JSON.stringify(state);
       if (!force && json === lastSent) return;

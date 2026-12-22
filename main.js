@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { startNet } from './net.js';
 import { watchUpdates } from './update.js';
+import { OPTIONS, pack, unpack, loadLook, setupAvatarPanel } from './avatar.js';
 
 const HALF = 30; // 마을 크기의 절반
 const PLAYER_RADIUS = 0.45;
@@ -109,37 +110,106 @@ for (let i = 0; i < 140; i++) {
 }
 
 // 캐릭터
-function makeCharacter(color) {
+const JUMP_TIME = 0.6; // 초
+const JUMP_HEIGHT = 1.4;
+
+function makeCharacter(look) {
   const root = new THREE.Group();
   scene.add(root);
+  // 점프는 figure 만 띄워서 이름표와 카메라는 흔들리지 않게 한다
+  const figure = new THREE.Group();
+  root.add(figure);
   const body = new THREE.Group();
-  root.add(body);
-  const torso = mesh(new THREE.CapsuleGeometry(0.4, 0.5, 4, 8), color, 0, 1.05, 0, body);
-  mesh(new THREE.IcosahedronGeometry(0.38, 1), 0xffd9b3, 0, 1.9, 0, body);
-  mesh(new THREE.ConeGeometry(0.3, 0.45, 8), 0x2e9e8f, 0, 2.4, 0, body);
+  figure.add(body);
+
+  const parts = { shirt: [], pants: [], skin: [], hatColor: [] };
+  const part = (kind, geometry, x, y, z, parent) => {
+    const m = mesh(geometry, 0xffffff, x, y, z, parent);
+    parts[kind].push(m);
+    return m;
+  };
+  const pivot = (x, y, parent) => {
+    const g = new THREE.Group();
+    g.position.set(x, y, 0);
+    parent.add(g);
+    return g;
+  };
+
+  part('shirt', new THREE.CapsuleGeometry(0.4, 0.5, 4, 8), 0, 1.05, 0, body);
+  part('skin', new THREE.IcosahedronGeometry(0.38, 1), 0, 1.9, 0, body);
   mesh(box(0.08, 0.1, 0.05), 0x333333, -0.13, 1.93, 0.36, body);
   mesh(box(0.08, 0.1, 0.05), 0x333333, 0.13, 1.93, 0.36, body);
+
+  const arms = [-1, 1].map((side) => {
+    const shoulder = pivot(side * 0.48, 1.4, body);
+    shoulder.rotation.z = side * 0.12;
+    part('shirt', box(0.18, 0.55, 0.2), 0, -0.25, 0, shoulder);
+    part('skin', new THREE.IcosahedronGeometry(0.12, 0), 0, -0.6, 0, shoulder);
+    return shoulder;
+  });
   const legs = [-0.18, 0.18].map((x) => {
-    const hip = new THREE.Group();
-    hip.position.set(x, 0.6, 0);
-    root.add(hip);
-    mesh(box(0.22, 0.6, 0.24), 0x4a5a8a, 0, -0.3, 0, hip);
+    const hip = pivot(x, 0.6, figure);
+    part('pants', box(0.22, 0.6, 0.24), 0, -0.3, 0, hip);
     return hip;
   });
-  return { root, body, torso, legs, walk: 0 };
+
+  // 모자 모양. 순서는 OPTIONS.hat 과 같다
+  const hats = [0, 1, 2, 3].map(() => pivot(0, 0, body));
+  part('hatColor', new THREE.ConeGeometry(0.3, 0.45, 8), 0, 2.4, 0, hats[0]);
+  part('hatColor', new THREE.CylinderGeometry(0.3, 0.38, 0.22, 10), 0, 2.24, 0, hats[1]);
+  part('hatColor', box(0.4, 0.06, 0.3), 0, 2.17, 0.42, hats[1]);
+  part('hatColor', new THREE.CylinderGeometry(0.62, 0.62, 0.06, 12), 0, 2.18, 0, hats[2]);
+  part('hatColor', new THREE.CylinderGeometry(0.26, 0.32, 0.3, 12), 0, 2.34, 0, hats[2]);
+  part('hatColor', new THREE.SphereGeometry(0.42, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.42), 0, 1.93, -0.03, hats[3]);
+  part('hatColor', box(0.6, 0.5, 0.18), 0, 1.86, -0.3, hats[3]);
+
+  const character = { root, figure, body, arms, legs, parts, hats, walk: 0, air: 0 };
+  applyLook(character, look);
+  return character;
+}
+
+function applyLook(character, look) {
+  for (const [kind, meshes] of Object.entries(character.parts)) {
+    for (const m of meshes) m.material = material(OPTIONS[kind].values[look[kind]]);
+  }
+  character.hats.forEach((hat, i) => { hat.visible = i === look.hat; });
+}
+
+// 공중에 있으면 다시 점프하지 않는다
+function startJump(character) {
+  if (character.air > 0) return false;
+  character.air = JUMP_TIME;
+  return true;
 }
 
 function animate(character, moving, dt, speed) {
   character.walk = moving ? character.walk + dt * speed * 2.2 : 0;
+  character.air = Math.max(0, character.air - dt);
+  const jumping = character.air > 0;
   const swing = Math.sin(character.walk) * 0.6;
-  character.legs[0].rotation.x = swing;
-  character.legs[1].rotation.x = -swing;
-  character.body.position.y = Math.abs(Math.sin(character.walk)) * 0.08;
+  character.legs[0].rotation.x = jumping ? -0.5 : swing;
+  character.legs[1].rotation.x = jumping ? 0.3 : -swing;
+  character.arms[0].rotation.x = jumping ? -2.6 : -swing;
+  character.arms[1].rotation.x = jumping ? -2.6 : swing;
+  character.body.position.y = jumping ? 0 : Math.abs(Math.sin(character.walk)) * 0.08;
+  const t = 1 - character.air / JUMP_TIME;
+  character.figure.position.y = jumping ? 4 * JUMP_HEIGHT * t * (1 - t) : 0;
 }
 
-const me = makeCharacter(0xff9f43);
+const myLook = loadLook();
+let jumpCount = 0;
+const me = makeCharacter(myLook);
 const player = me.root;
 player.position.set(0, 0, 2);
+setupAvatarPanel(myLook, () => applyLook(me, myLook));
+
+function jump() {
+  if (!paused && startJump(me)) jumpCount += 1;
+}
+document.getElementById('jump-button').addEventListener('click', (e) => {
+  jump();
+  e.currentTarget.blur();
+});
 
 // 다른 접속자
 const remotes = new Map();
@@ -176,12 +246,19 @@ function setRemotePlayers(players) {
   }
   for (const [id, data] of Object.entries(players)) {
     let remote = remotes.get(id);
+    const { look, jumps } = unpack(data.color);
     if (!remote) {
-      remote = makeCharacter(data.color);
+      remote = makeCharacter(look);
+      remote.jumps = jumps;
       remote.tag = nameTag(data.name);
       remote.root.add(remote.tag);
       remote.root.position.set(data.x, 0, data.z);
       remotes.set(id, remote);
+    }
+    applyLook(remote, look);
+    if (remote.jumps !== jumps) {
+      remote.jumps = jumps;
+      startJump(remote);
     }
     remote.goal = new THREE.Vector3(data.x, 0, data.z);
     remote.heading = data.r;
@@ -273,6 +350,11 @@ let target = null;
 let paused = false; // 로그인 화면이 떠 있는 동안
 addEventListener('keydown', (e) => {
   if (paused || e.target instanceof HTMLInputElement) return;
+  if (e.code === 'Space') {
+    e.preventDefault();
+    if (!e.repeat) jump();
+    return;
+  }
   keys.add(e.code);
   if (e.code.startsWith('Arrow')) e.preventDefault();
 });
@@ -374,8 +456,12 @@ watchUpdates();
 
 startNet({
   setPaused: (value) => { paused = value; },
-  setPlayerColor: (color) => { me.torso.material = material(color); },
-  getState: () => ({ x: player.position.x, z: player.position.z, r: player.rotation.y }),
+  getState: () => ({
+    x: player.position.x,
+    z: player.position.z,
+    r: player.rotation.y,
+    color: pack(myLook, jumpCount), // 아바타와 점프 횟수
+  }),
   setRemotePlayers,
   say,
   stopMoving: () => keys.clear(),
