@@ -136,33 +136,62 @@ function makeCharacter(look) {
     return g;
   };
 
-  part('shirt', new THREE.CapsuleGeometry(0.4, 0.5, 4, 8), 0, 1.05, 0, body);
-  part('skin', new THREE.IcosahedronGeometry(0.38, 1), 0, 1.9, 0, body);
-  mesh(box(0.08, 0.1, 0.05), 0x333333, -0.13, 1.93, 0.36, body);
-  mesh(box(0.08, 0.1, 0.05), 0x333333, 0.13, 1.93, 0.36, body);
+  // 3등신 정도: 다리 0.75, 몸통 0.65, 머리 0.8
+  const ball = (r) => new THREE.SphereGeometry(r, 16, 12);
+  const limb = (r, length) => new THREE.CapsuleGeometry(r, length, 4, 10);
+  // 고정색 부품 (눈, 볼, 입, 신발, 앞머리)
+  const dot = (r, color, x, y, z, sx, sy, sz, parent = body) => {
+    mesh(ball(r), color, x, y, z, parent).scale.set(sx, sy, sz);
+  };
+
+  // 몸통과 골반
+  part('shirt', new THREE.CylinderGeometry(0.21, 0.29, 0.5, 12), 0, 1.07, 0, body);
+  part('shirt', ball(0.21), 0, 1.3, 0, body).scale.set(1, 0.6, 1);
+  part('pants', new THREE.CylinderGeometry(0.29, 0.26, 0.18, 12), 0, 0.76, 0, body);
+  part('skin', new THREE.CylinderGeometry(0.1, 0.1, 0.14, 8), 0, 1.45, 0, body);
+
+  // 머리와 얼굴
+  part('skin', ball(0.4), 0, 1.84, 0, body).scale.set(1, 0.95, 0.95);
+  for (const side of [-1, 1]) {
+    part('skin', ball(0.08), side * 0.39, 1.82, 0, body);
+    dot(0.055, 0x2b2b33, side * 0.14, 1.83, 0.36, 1, 1.35, 0.6);
+    dot(0.02, 0xffffff, side * 0.14 + 0.02, 1.87, 0.394, 1, 1, 0.5);
+    dot(0.06, 0xff9a9a, side * 0.24, 1.72, 0.31, 1.2, 0.7, 0.4);
+  }
+  dot(0.04, 0xb5524f, 0, 1.69, 0.36, 1.4, 0.6, 0.5);
 
   const arms = [-1, 1].map((side) => {
-    const shoulder = pivot(side * 0.48, 1.4, body);
-    shoulder.rotation.z = side * 0.12;
-    part('shirt', box(0.18, 0.55, 0.2), 0, -0.25, 0, shoulder);
-    part('skin', new THREE.IcosahedronGeometry(0.12, 0), 0, -0.6, 0, shoulder);
+    const shoulder = pivot(side * 0.29, 1.3, body);
+    shoulder.rotation.z = side * 0.18;
+    part('shirt', limb(0.085, 0.16), 0, -0.12, 0, shoulder);
+    part('skin', limb(0.07, 0.2), 0, -0.36, 0, shoulder);
+    part('skin', ball(0.095), 0, -0.53, 0, shoulder);
     return shoulder;
   });
-  const legs = [-0.18, 0.18].map((x) => {
-    const hip = pivot(x, 0.6, figure);
-    part('pants', box(0.22, 0.6, 0.24), 0, -0.3, 0, hip);
+  const legs = [-0.14, 0.14].map((x) => {
+    const hip = pivot(x, 0.75, figure);
+    part('pants', limb(0.11, 0.4), 0, -0.31, 0, hip);
+    mesh(ball(0.13), 0x3d3d4a, 0, -0.66, 0.05, hip).scale.set(0.95, 0.7, 1.4);
     return hip;
   });
 
   // 모자 모양. 순서는 OPTIONS.hat 과 같다
   const hats = [0, 1, 2, 3].map(() => pivot(0, 0, body));
-  part('hatColor', new THREE.ConeGeometry(0.3, 0.45, 8), 0, 2.4, 0, hats[0]);
-  part('hatColor', new THREE.CylinderGeometry(0.3, 0.38, 0.22, 10), 0, 2.24, 0, hats[1]);
-  part('hatColor', box(0.4, 0.06, 0.3), 0, 2.17, 0.42, hats[1]);
-  part('hatColor', new THREE.CylinderGeometry(0.62, 0.62, 0.06, 12), 0, 2.18, 0, hats[2]);
-  part('hatColor', new THREE.CylinderGeometry(0.26, 0.32, 0.3, 12), 0, 2.34, 0, hats[2]);
-  part('hatColor', new THREE.SphereGeometry(0.42, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.42), 0, 1.93, -0.03, hats[3]);
-  part('hatColor', box(0.6, 0.5, 0.18), 0, 1.86, -0.3, hats[3]);
+  const cap = (r, portion) => new THREE.SphereGeometry(r, 16, 10, 0, Math.PI * 2, 0, Math.PI * portion);
+  // 모자를 쓰면 아래로 갈색 머리가 보인다
+  for (const hat of hats.slice(0, 3)) {
+    mesh(cap(0.42, 0.4), 0x6b4a32, 0, 1.85, -0.02, hat).rotation.x = -0.35;
+  }
+  part('hatColor', new THREE.ConeGeometry(0.27, 0.45, 16), 0, 2.37, 0, hats[0]);
+  part('hatColor', cap(0.42, 0.32), 0, 1.89, 0, hats[1]);
+  part('hatColor', box(0.34, 0.05, 0.24), 0, 2.1, 0.41, hats[1]);
+  part('hatColor', new THREE.CylinderGeometry(0.62, 0.62, 0.05, 20), 0, 2.12, 0, hats[2]);
+  part('hatColor', new THREE.CylinderGeometry(0.27, 0.34, 0.26, 16), 0, 2.26, 0, hats[2]);
+  part('hatColor', cap(0.44, 0.38), 0, 1.86, -0.02, hats[3]).rotation.x = -0.35;
+  part('hatColor', ball(0.36), 0, 1.78, -0.12, hats[3]).scale.set(1.15, 1.05, 0.85);
+  for (const side of [-1, 0, 1]) {
+    part('hatColor', ball(0.14), side * 0.18, 2.12 - Math.abs(side) * 0.05, 0.25, hats[3]).scale.set(1.1, 0.65, 0.8);
+  }
 
   const character = { root, figure, body, arms, legs, parts, hats, walk: 0, air: 0 };
   applyLook(character, look);
