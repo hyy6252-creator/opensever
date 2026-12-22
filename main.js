@@ -588,14 +588,12 @@ renderer.domElement.addEventListener('pointermove', (e) => {
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
   renderer.domElement.addEventListener(type, () => renderer.domElement.classList.remove('dragging'));
 }
-renderer.domElement.addEventListener('pointerup', (e) => {
-  // 드래그(시점 회전)는 클릭으로 보지 않는다
-  if (!pressed || Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 6) return;
+// 화면의 그 지점에 있는 것: 바닥(hit), 가구(touched), 앉을 수 있는 빈자리(spot)
+function pick(e) {
   raycaster.setFromCamera(
     new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1),
     camera,
   );
-  pendingSeat = null;
   const hit = raycaster.intersectObject(ground)[0];
   const touched = paused ? undefined : raycaster.intersectObjects(seatObjects)[0];
   // 가구를 눌렀거나 자리 바로 근처를 눌렀으면 앉는다
@@ -612,6 +610,19 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   const [spot] = spots
     .filter((seat) => ![...remotes.values()].some(({ root: { position: p } }) => Math.hypot(p.x - seat.x, p.z - seat.z) < 0.4))
     .sort((a, b) => Math.hypot(a.x - point.x, a.z - point.z) - Math.hypot(b.x - point.x, b.z - point.z));
+  return { spot, hit, touched };
+}
+
+// 앉을 수 있는 곳에 마우스를 올리면 손가락 모양
+renderer.domElement.addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'mouse') renderer.domElement.classList.toggle('pointing', !e.buttons && Boolean(pick(e).spot));
+});
+
+renderer.domElement.addEventListener('pointerup', (e) => {
+  // 드래그(시점 회전)는 클릭으로 보지 않는다
+  if (!pressed || Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 6) return;
+  pendingSeat = null;
+  const { spot, hit, touched } = pick(e);
   if (spot) {
     if (Math.hypot(spot.x - player.position.x, spot.z - player.position.z) < 3) {
       sitOn(spot);
