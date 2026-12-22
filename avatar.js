@@ -5,6 +5,7 @@ export const OPTIONS = {
   hat: { label: '모자', values: ['고깔', '캡', '챙모자', '머리'] },
   hatColor: { label: '모자·머리색', values: [0x2e9e8f, 0xe4695e, 0x3b3b98, 0xf6b93b, 0x2d2d2d, 0x8a5a3b, 0xff9ff3, 0xf5f6fa] },
   skin: { label: '피부', values: [0xffd9b3, 0xf1c27d, 0xc68642, 0x8d5524] },
+  gender: { label: '성별', values: ['남', '여'] },
 };
 
 // 데이터베이스 규칙을 바꾸지 않으려고 players/{uid}/color 숫자 하나에
@@ -73,7 +74,8 @@ export function setupAvatarPanel(look, onChange) {
       row.append(button);
       return button;
     });
-    rows.append(row);
+    if (key === 'gender') rows.prepend(row);
+    else rows.append(row);
   }
 
   toggle.addEventListener('click', () => {

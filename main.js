@@ -147,7 +147,10 @@ function makeCharacter(look) {
   // 몸통과 골반
   part('shirt', new THREE.CylinderGeometry(0.21, 0.29, 0.5, 12), 0, 1.07, 0, body);
   part('shirt', ball(0.21), 0, 1.3, 0, body).scale.set(1, 0.6, 1);
-  part('pants', new THREE.CylinderGeometry(0.29, 0.26, 0.18, 12), 0, 0.76, 0, body);
+  const male = [];
+  const female = [];
+  male.push(part('pants', new THREE.CylinderGeometry(0.29, 0.26, 0.18, 12), 0, 0.76, 0, body));
+  female.push(part('pants', new THREE.CylinderGeometry(0.27, 0.46, 0.4, 16), 0, 0.68, 0, body));
   part('skin', new THREE.CylinderGeometry(0.1, 0.1, 0.14, 8), 0, 1.45, 0, body);
 
   // 머리와 얼굴
@@ -159,6 +162,12 @@ function makeCharacter(look) {
     dot(0.06, 0xff9a9a, side * 0.24, 1.72, 0.31, 1.2, 0.7, 0.4);
   }
   dot(0.04, 0xb5524f, 0, 1.69, 0.36, 1.4, 0.6, 0.5);
+  // 속눈썹
+  for (const side of [-1, 1]) {
+    const lash = mesh(box(0.08, 0.022, 0.02), 0x2b2b33, side * 0.19, 1.89, 0.37, body);
+    lash.rotation.z = side * 0.6;
+    female.push(lash);
+  }
 
   const arms = [-1, 1].map((side) => {
     const shoulder = pivot(side * 0.29, 1.3, body);
@@ -170,7 +179,8 @@ function makeCharacter(look) {
   });
   const legs = [-0.14, 0.14].map((x) => {
     const hip = pivot(x, 0.75, figure);
-    part('pants', limb(0.11, 0.4), 0, -0.31, 0, hip);
+    male.push(part('pants', limb(0.11, 0.4), 0, -0.31, 0, hip));
+    female.push(part('skin', limb(0.085, 0.42), 0, -0.32, 0, hip));
     mesh(ball(0.13), 0x3d3d4a, 0, -0.66, 0.05, hip).scale.set(0.95, 0.7, 1.4);
     return hip;
   });
@@ -193,7 +203,21 @@ function makeCharacter(look) {
     part('hatColor', ball(0.14), side * 0.18, 2.12 - Math.abs(side) * 0.05, 0.25, hats[3]).scale.set(1.1, 0.65, 0.8);
   }
 
-  const character = { root, figure, body, arms, legs, parts, hats, walk: 0, air: 0 };
+  // 여자는 긴 머리. 모자를 쓰면 갈색, '머리' 모양이면 고른 색
+  hats.forEach((hat, i) => {
+    const pieces = [
+      [ball(0.36), 0, 1.66, -0.16, 1.2, 1.3, 0.75],
+      [limb(0.09, 0.34), -0.37, 1.6, -0.04, 1, 1, 1],
+      [limb(0.09, 0.34), 0.37, 1.6, -0.04, 1, 1, 1],
+    ];
+    for (const [geometry, x, y, z, sx, sy, sz] of pieces) {
+      const hair = i === 3 ? part('hatColor', geometry, x, y, z, hat) : mesh(geometry, 0x6b4a32, x, y, z, hat);
+      hair.scale.set(sx, sy, sz);
+      female.push(hair);
+    }
+  });
+
+  const character = { root, figure, body, arms, legs, parts, hats, male, female, walk: 0, air: 0 };
   applyLook(character, look);
   return character;
 }
@@ -203,6 +227,8 @@ function applyLook(character, look) {
     for (const m of meshes) m.material = material(OPTIONS[kind].values[look[kind]]);
   }
   character.hats.forEach((hat, i) => { hat.visible = i === look.hat; });
+  for (const m of character.male) m.visible = look.gender === 0;
+  for (const m of character.female) m.visible = look.gender === 1;
 }
 
 // 공중에 있으면 다시 점프하지 않는다
