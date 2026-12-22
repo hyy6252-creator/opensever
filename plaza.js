@@ -1,6 +1,7 @@
 // 마을 가운데의 겨울 축제 광장
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { buildTree } from './tree.js';
 
 export const PLAZA_HALF = 13;
 export const SEAT_HEIGHT = 0.55; // 땅에 앉을 때보다 이만큼 높이 앉는다
@@ -126,47 +127,8 @@ export function buildPlaza({ scene, mesh, box, circles, rects, label }) {
     seatObjects.push(group);
   };
 
-  // 가운데 큰 트리
-  soft(cylinder(0.45, 0.65, 1.1, 14), 0x6e4428, 0, 0.55, 0);
-  const tiers = [[3, 1.7, 1.7], [2.62, 1.6, 2.6], [2.22, 1.55, 3.5], [1.8, 1.5, 4.4], [1.36, 1.4, 5.3], [0.9, 1.3, 6.15]];
-  tiers.forEach(([r, h, y], tier) => {
-    mesh(new THREE.ConeGeometry(r, h, 18), tier % 2 ? 0x2f8f52 : 0x237a45, 0, y, 0).rotation.y = tier * 0.4;
-    const count = 14 - tier * 2;
-    for (let i = 0; i < count; i++) {
-      const angle = (i / count) * Math.PI * 2 + tier;
-      const radius = r * 0.8;
-      const color = [0xd9363e, 0xf2b632, 0x3d8bd9, 0xe8e8ef][(i + tier) % 4];
-      soft(sphere(0.14), color, Math.sin(angle) * radius, y - h * 0.28, Math.cos(angle) * radius, scene, 0.2);
-      if (i % 2 === 0) {
-        glow(sphere(0.05), 0xfff2b0, Math.sin(angle + 0.3) * r * 0.62, y - h * 0.1, Math.cos(angle + 0.3) * r * 0.62);
-      }
-    }
-    if (tier % 2 === 0) {
-      soft(new THREE.TorusGeometry(r * 0.7, 0.05, 6, 40), 0xe8b84a, 0, y - h * 0.2, 0, scene, 0.3).rotation.x = Math.PI / 2 + 0.08;
-    }
-  });
-  glow(new THREE.OctahedronGeometry(0.5), 0xffe066, 0, 7.15, 0);
-  // 선물과 지팡이 사탕 울타리
-  const gifts = [0xe4574c, 0x6c5ce7, 0x2e9e8f, 0xf6b93b, 0x4a90d9, 0xef7fb0];
-  for (let i = 0; i < 12; i++) {
-    const angle = (i / 12) * Math.PI * 2 + 0.2;
-    const size = 0.55 + (i % 3) * 0.18;
-    const gift = place(Math.sin(angle) * 2.9, Math.cos(angle) * 2.9, angle);
-    soft(round(size, size, size), gifts[i % gifts.length], 0, size / 2 + 0.07, 0, gift);
-    soft(box(size + 0.03, size + 0.03, 0.1), 0xfff3c4, 0, size / 2 + 0.07, 0, gift, 0.3);
-    soft(box(0.1, size + 0.035, size + 0.035), 0xfff3c4, 0, size / 2 + 0.07, 0, gift, 0.3);
-    for (const side of [-1, 1]) {
-      soft(new THREE.TorusGeometry(0.1, 0.035, 8, 14), 0xfff3c4, side * 0.09, size + 0.14, 0, gift, 0.3).rotation.y = side * 0.5;
-    }
-  }
-  for (let i = 0; i < 24; i++) {
-    const angle = (i / 24) * Math.PI * 2;
-    const x = Math.sin(angle) * 3.8;
-    const z = Math.cos(angle) * 3.8;
-    mesh(cylinder(0.08, 0.08, 0.8, 8), i % 2 ? 0xd9443f : 0xffffff, x, 0.47, z);
-    glow(sphere(0.1), 0xffe6a3, x, 0.95, z);
-  }
-  circles.push({ x: 0, z: 0, r: 3.9, color: '#237a45' });
+  // 가운데 큰 트리와 장식
+  const animate = buildTree({ scene, mesh, soft, glow, place, round, box, cylinder, sphere, circles });
 
   // 벤치
   const bench = (x, z, turn) => {
@@ -326,5 +288,5 @@ export function buildPlaza({ scene, mesh, box, circles, rects, label }) {
   soft(box(0.04, 0.62, 1.1), 0xfff3e6, -12.22, 1.6, 0);
   circles.push({ x: -12.3, z: 0, r: 0.3, color: '#b5773f' });
 
-  return { seats, seatObjects };
+  return { seats, seatObjects, animate };
 }

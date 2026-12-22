@@ -731,7 +731,7 @@ function zoneLabel(text, x, y, z) {
   zoneLabels.push(sprite);
 }
 const zoneLabels = [];
-const { seats, seatObjects } = buildPlaza({ scene, mesh, box, circles, rects, label: zoneLabel });
+const { seats, seatObjects, animate: animatePlaza } = buildPlaza({ scene, mesh, box, circles, rects, label: zoneLabel });
 
 const drawMinimap = createMinimap({ half: HALF, circles, rects });
 const clock = new THREE.Clock();
@@ -740,6 +740,7 @@ renderer.setAnimationLoop(() => {
   update(dt);
   updateRemotes(dt);
   expireBubbles();
+  animatePlaza(clock.elapsedTime);
   renderer.render(scene, camera);
   drawMinimap({
     angle: controls.getAzimuthalAngle(),
