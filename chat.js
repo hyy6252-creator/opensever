@@ -10,7 +10,7 @@ export function startChat({ game, db, dbApi, uid, name }) {
   const chatRef = dbApi.ref(db, 'chat');
   const myRef = dbApi.ref(db, `chat/${uid}`);
   let seen = null; // uid -> 마지막으로 본 말의 시각
-  let lastSentAt = 0;
+  let readyAt = 0; // 이때부터 다음 말을 보낼 수 있다
 
   box.hidden = false;
 
@@ -73,15 +73,22 @@ export function startChat({ game, db, dbApi, uid, name }) {
       input.blur();
       return;
     }
-    if (Date.now() - lastSentAt < COOLDOWN) return; // 입력한 글은 남겨둔다
-    lastSentAt = Date.now();
+    if (Date.now() < readyAt) return; // 입력한 글은 남겨둔다
+    readyAt = Infinity; // 앞의 말이 서버에 닿기 전에는 보내지 않는다
     input.value = '';
+    // 서버는 '받은 시각'의 간격을 재므로, 대기 시간도 서버가 받은 뒤부터 센다
     dbApi.set(myRef, { name, text, t: dbApi.serverTimestamp() })
       .then(() => {
+        readyAt = Date.now() + COOLDOWN;
         addLine(name, text);
         game.say(null, text);
       })
-      .catch(denied('보낼'));
+      .catch((e) => {
+        readyAt = Date.now() + COOLDOWN;
+        input.value ||= text; // 못 보낸 말은 입력칸에 돌려놓는다
+        console.error(e);
+        addLine('', '말이 전달되지 않았어요. 잠시 뒤에 Enter 를 다시 눌러 주세요.');
+      });
   });
 
   input.addEventListener('focus', () => game.stopMoving());

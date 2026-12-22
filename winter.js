@@ -158,8 +158,7 @@ export function build(kit) {
       mallow.rotation.x = tilt;
       mallow.userData.dynamic = true;
       g.add(mallow);
-      soft(cylinder(0.18, 0.18, 0.3, 16), i % 2 ? 0xffd9e4 : 0xfff6ea, 0, 0, 0, mallow, 0.9);
-      soft(cylinder(0.185, 0.185, 0.1, 16), i % 2 ? 0xe9a97c : 0xd99a55, 0, 0.11, 0, mallow, 0.7); // 노릇하게 익은 끝
+      soft(cylinder(0.18, 0.18, 0.3, 16), 0xffffff, 0, 0, 0, mallow, 0.9);
       return mallow;
     });
     animations.push((time) => roasting.forEach((mallow, i) => { mallow.rotation.y = time * 0.9 + i; })); // 골고루 굽는 중
@@ -175,11 +174,11 @@ export function build(kit) {
       for (let i = 0; i < 16; i++) {
         const angle = i * 2.399;
         const r = 0.34 * Math.sqrt(i / 16);
-        soft(cylinder(0.11, 0.11, 0.16, 12), i % 3 ? 0xfff6ea : 0xffc7d8, Math.sin(angle) * r, 0.96 + (0.34 - r) * 0.5, Math.cos(angle) * r, g, 0.9)
+        soft(cylinder(0.11, 0.11, 0.16, 12), 0xffffff, Math.sin(angle) * r, 0.96 + (0.34 - r) * 0.5, Math.cos(angle) * r, g, 0.9)
           .rotation.set(i, 0, i * 2);
       }
       sign('마시멜로', 1.1, '#fff3e6', '#8f1f28', 0, 0.38, 0.62, g);
-      solid(cx + 2.5, cz + 2.5, 0.65, '#ffc7d8');
+      solid(cx + 2.5, cz + 2.5, 0.65, '#ffffff');
     }
     // 장작더미와 눈 덮인 나무
     for (let row = 0; row < 3; row++) {

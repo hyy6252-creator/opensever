@@ -178,7 +178,7 @@ export function buildItems(hand, add) {
   }
   sleeve(fish, 0.09, 0.19);
 
-  // 마시멜로 꼬치: 모서리가 둥근 두 개를 끼우고 불에 그을린 자국을 남긴다
+  // 마시멜로 꼬치: 모서리가 둥근 하얀 마시멜로 두 개
   const pillow = new THREE.LatheGeometry(
     [[0, -0.085], [0.07, -0.085], [0.102, -0.07], [0.115, -0.035], [0.115, 0.035], [0.102, 0.07], [0.07, 0.085], [0, 0.085]]
       .map(([x, y]) => new THREE.Vector2(x, y)),
@@ -186,16 +186,8 @@ export function buildItems(hand, add) {
   );
   add(0x8a5a3b, cylinder(0.02, 0.026, 0.86), 0, 0.2, 0, mallow);
   add(0x8a5a3b, cone(0.02, 0.08, 8), 0, 0.67, 0, mallow);
-  add(0xffc9d9, pillow, 0, 0.29, 0, mallow).rotation.z = 0.08;
-  add(0xfff4e4, pillow, 0, 0.52, 0, mallow).rotation.z = -0.1;
-  for (const [y, color, deep] of [[0.29, 0xe89a86, 0xc9765a], [0.52, 0xdfa15c, 0xa8652b]]) {
-    for (const [angle, dy, size] of [[0.3, 0.02, 0.06], [1.5, -0.03, 0.045], [-1.1, -0.01, 0.05], [3, 0.03, 0.055]]) {
-      const patch = blob(mallow, color, size, Math.sin(angle) * 0.1, y + dy, Math.cos(angle) * 0.1, 1, 0.8, 0.3);
-      patch.rotation.y = angle;
-      const scorch = blob(mallow, deep, size * 0.45, Math.sin(angle) * 0.113, y + dy + 0.008, Math.cos(angle) * 0.113, 1.2, 0.7, 0.3);
-      scorch.rotation.y = angle;
-    }
-  }
+  add(0xffffff, pillow, 0, 0.29, 0, mallow).rotation.z = 0.08;
+  add(0xffffff, pillow, 0, 0.52, 0, mallow).rotation.z = -0.1;
 
   return items;
 }
