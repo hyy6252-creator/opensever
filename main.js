@@ -167,6 +167,7 @@ function nameTag(text) {
 function setRemotePlayers(players) {
   for (const [id, remote] of remotes) {
     if (players[id]) continue;
+    clearBubble(remote);
     scene.remove(remote.root);
     remote.tag.material.map.dispose();
     remote.tag.material.dispose();
@@ -183,6 +184,66 @@ function setRemotePlayers(players) {
     }
     remote.goal = new THREE.Vector3(data.x, 0, data.z);
     remote.heading = data.r;
+  }
+}
+
+// 말풍선
+const BUBBLE_MS = 5000;
+
+function bubbleSprite(text) {
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  const font = '30px system-ui, sans-serif';
+  ctx.font = font;
+  const lines = [''];
+  for (const ch of text) {
+    const last = lines.length - 1;
+    if (lines[last] && ctx.measureText(lines[last] + ch).width > 360) lines.push(ch);
+    else lines[last] += ch;
+  }
+  canvas.width = Math.ceil(Math.max(...lines.map((l) => ctx.measureText(l).width))) + 40;
+  canvas.height = lines.length * 40 + 24;
+  // 캔버스 크기를 바꾸면 그리기 설정이 초기화된다
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.roundRect(0, 0, canvas.width, canvas.height, 24);
+  ctx.fill();
+  ctx.fillStyle = '#333';
+  ctx.font = font;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  lines.forEach((line, i) => ctx.fillText(line, canvas.width / 2, 32 + i * 40));
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: new THREE.CanvasTexture(canvas), depthTest: false,
+  }));
+  sprite.scale.set(canvas.width / 80, canvas.height / 80, 1);
+  sprite.center.set(0.5, 0);
+  sprite.position.y = 3.6;
+  return sprite;
+}
+
+function clearBubble(character) {
+  if (!character.bubble) return;
+  character.root.remove(character.bubble);
+  character.bubble.material.map.dispose();
+  character.bubble.material.dispose();
+  character.bubble = null;
+}
+
+// id 가 null 이면 내 캐릭터
+function say(id, text) {
+  const character = id === null ? me : remotes.get(id);
+  if (!character) return;
+  clearBubble(character);
+  character.bubble = bubbleSprite(text);
+  character.bubbleUntil = performance.now() + BUBBLE_MS;
+  character.root.add(character.bubble);
+}
+
+function expireBubbles() {
+  const now = performance.now();
+  for (const character of [me, ...remotes.values()]) {
+    if (character.bubble && now > character.bubbleUntil) clearBubble(character);
   }
 }
 
@@ -210,7 +271,7 @@ const keys = new Set();
 let target = null;
 let paused = false; // 로그인 화면이 떠 있는 동안
 addEventListener('keydown', (e) => {
-  if (paused) return;
+  if (paused || e.target instanceof HTMLInputElement) return;
   keys.add(e.code);
   if (e.code.startsWith('Arrow')) e.preventDefault();
 });
@@ -304,6 +365,7 @@ renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05);
   update(dt);
   updateRemotes(dt);
+  expireBubbles();
   renderer.render(scene, camera);
 });
 
@@ -312,4 +374,6 @@ startNet({
   setPlayerColor: (color) => { me.torso.material = material(color); },
   getState: () => ({ x: player.position.x, z: player.position.z, r: player.rotation.y }),
   setRemotePlayers,
+  say,
+  stopMoving: () => keys.clear(),
 });

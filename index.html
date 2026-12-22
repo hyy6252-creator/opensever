@@ -15,6 +15,20 @@
     }
     #help b { font-size: 15px; }
     #status { color: #2e7d6b; font-weight: 600; }
+    #chat {
+      position: fixed; left: 12px; bottom: 12px; width: min(320px, calc(100vw - 24px));
+      font: 14px/1.5 system-ui, sans-serif; color: #333;
+    }
+    #chat[hidden] { display: none; }
+    #chat-log {
+      max-height: 180px; overflow-y: auto; overflow-wrap: anywhere; margin-bottom: 6px;
+      background: rgba(255, 255, 255, .85); border-radius: 12px;
+    }
+    #chat-log div { padding: 2px 12px; }
+    #chat-input {
+      box-sizing: border-box; width: 100%; font: inherit; padding: 8px 12px;
+      border: 1px solid #ccc; border-radius: 12px;
+    }
     #login {
       position: fixed; inset: 0; display: grid; place-items: center;
       background: rgba(30, 50, 70, .45); font: 15px/1.6 system-ui, sans-serif; color: #333;
@@ -47,6 +61,12 @@
     달리기: Shift<br>
     시점: 드래그로 회전, 휠로 확대
     <div id="status"></div>
+  </div>
+  <div id="chat" hidden>
+    <div id="chat-log"></div>
+    <form id="chat-form">
+      <input id="chat-input" maxlength="60" autocomplete="off" enterkeyhint="send" placeholder="Enter 를 눌러 채팅">
+    </form>
   </div>
   <div id="login" hidden>
     <form onsubmit="return false">

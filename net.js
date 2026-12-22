@@ -1,5 +1,6 @@
 // 구글 로그인과 실시간 위치 공유 (Firebase)
 import { firebaseConfig } from './firebase-config.js';
+import { startChat } from './chat.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/12.7.0';
 const SEND_INTERVAL = 100; // ms
@@ -69,6 +70,8 @@ export async function startNet(game) {
     const myRef = dbApi.ref(db, `players/${uid}`);
     let connected = false;
     let lastSent = '';
+
+    startChat({ game, db, dbApi, uid, name });
 
     const fail = (e) => {
       console.error(e);
