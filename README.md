@@ -17,3 +17,9 @@ python -m http.server 8000
 - [ ] 배고픔·피로·재미 게이지와 가구 상호작용
 - [ ] 가구 배치, 벽 세우기
 - [ ] NPC 이웃, 낮과 밤, 저장
+
+## 멀티플레이 설정 (Firebase)
+1. Authentication > 로그인 방법에서 Google 사용 설정
+2. Authentication > 설정 > 승인된 도메인에 `localhost`, `hyy6252-creator.github.io` 추가
+3. Realtime Database 만들기, 규칙 탭에 `database.rules.json` 내용 게시
+4. 프로젝트 설정 > 내 앱에서 웹 앱을 추가하고 `firebaseConfig` 를 `firebase-config.js` 에 입력

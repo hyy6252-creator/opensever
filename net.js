@@ -1,0 +1,108 @@
+// 구글 로그인과 실시간 위치 공유 (Firebase)
+import { firebaseConfig } from './firebase-config.js';
+
+const SDK = 'https://www.gstatic.com/firebasejs/12.7.0';
+const SEND_INTERVAL = 100; // ms
+const COLORS = [0xff9f43, 0xef5777, 0x575fcf, 0x0be881, 0xffd32a, 0x34ace0];
+
+const $ = (id) => document.getElementById(id);
+
+export async function startNet(game) {
+  if (!firebaseConfig?.databaseURL) {
+    $('status').textContent = '혼자 놀기 모드 (Firebase 설정 전)';
+    return;
+  }
+
+  const overlay = $('login');
+  const button = $('login-button');
+  const nickname = $('nickname');
+  const error = $('login-error');
+  overlay.hidden = false;
+  button.disabled = true;
+  game.setPaused(true);
+
+  let auth, authApi, db, dbApi;
+  try {
+    const [appApi, a, d] = await Promise.all(
+      ['app', 'auth', 'database'].map((name) => import(`${SDK}/firebase-${name}.js`)),
+    );
+    authApi = a;
+    dbApi = d;
+    const app = appApi.initializeApp(firebaseConfig);
+    auth = authApi.getAuth(app);
+    db = dbApi.getDatabase(app);
+  } catch (e) {
+    console.error(e);
+    error.textContent = 'Firebase를 불러오지 못했어요. 설정값과 인터넷 연결을 확인해 주세요.';
+    return;
+  }
+
+  nickname.value = localStorage.getItem('nickname')
+    || `주민${Math.floor(1000 + Math.random() * 9000)}`;
+  button.disabled = false;
+
+  button.addEventListener('click', async () => {
+    error.textContent = '';
+    button.disabled = true;
+    try {
+      if (!auth.currentUser) {
+        await authApi.signInWithPopup(auth, new authApi.GoogleAuthProvider());
+      }
+      join(auth.currentUser.uid);
+    } catch (e) {
+      console.error(e);
+      error.textContent = `로그인에 실패했어요. (${e.code || e.message})`;
+      button.disabled = false;
+    }
+  });
+
+  function join(uid) {
+    // 구글 실명 대신 직접 정한 닉네임만 다른 사람에게 보인다
+    const name = nickname.value.trim().slice(0, 12) || '주민';
+    localStorage.setItem('nickname', name);
+    const color = COLORS[[...uid].reduce((sum, c) => sum + c.charCodeAt(0), 0) % COLORS.length];
+    game.setPlayerColor(color);
+    game.setPaused(false);
+    overlay.hidden = true;
+
+    const playersRef = dbApi.ref(db, 'players');
+    const myRef = dbApi.ref(db, `players/${uid}`);
+    let connected = false;
+    let lastSent = '';
+
+    const fail = (e) => {
+      console.error(e);
+      $('status').textContent = '서버 접근이 거부됐어요. 데이터베이스 규칙을 확인해 주세요.';
+    };
+
+    const send = (force) => {
+      if (!connected) return;
+      const { x, z, r } = game.getState();
+      const state = { name, color, x: +x.toFixed(2), z: +z.toFixed(2), r: +r.toFixed(2) };
+      const json = JSON.stringify(state);
+      if (!force && json === lastSent) return;
+      lastSent = json;
+      dbApi.set(myRef, state).catch(fail);
+    };
+
+    dbApi.onValue(dbApi.ref(db, '.info/connected'), async (snapshot) => {
+      connected = snapshot.val() === true;
+      if (!connected) {
+        $('status').textContent = '연결 중…';
+        return;
+      }
+      // 연결이 끊기면 서버가 내 캐릭터를 지운다
+      await dbApi.onDisconnect(myRef).remove().catch(fail);
+      send(true);
+    });
+
+    dbApi.onValue(playersRef, (snapshot) => {
+      const others = snapshot.val() || {};
+      delete others[uid];
+      game.setRemotePlayers(others);
+      $('status').textContent = `${name} 님 · 접속자 ${Object.keys(others).length + 1}명`;
+    }, fail);
+
+    setInterval(() => send(false), SEND_INTERVAL);
+  }
+}

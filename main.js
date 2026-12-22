@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { startNet } from './net.js';
 
 const HALF = 30; // 마을 크기의 절반
 const PLAYER_RADIUS = 0.45;
@@ -107,23 +108,93 @@ for (let i = 0; i < 140; i++) {
 }
 
 // 캐릭터
-const player = new THREE.Group();
+function makeCharacter(color) {
+  const root = new THREE.Group();
+  scene.add(root);
+  const body = new THREE.Group();
+  root.add(body);
+  const torso = mesh(new THREE.CapsuleGeometry(0.4, 0.5, 4, 8), color, 0, 1.05, 0, body);
+  mesh(new THREE.IcosahedronGeometry(0.38, 1), 0xffd9b3, 0, 1.9, 0, body);
+  mesh(new THREE.ConeGeometry(0.3, 0.45, 8), 0x2e9e8f, 0, 2.4, 0, body);
+  mesh(box(0.08, 0.1, 0.05), 0x333333, -0.13, 1.93, 0.36, body);
+  mesh(box(0.08, 0.1, 0.05), 0x333333, 0.13, 1.93, 0.36, body);
+  const legs = [-0.18, 0.18].map((x) => {
+    const hip = new THREE.Group();
+    hip.position.set(x, 0.6, 0);
+    root.add(hip);
+    mesh(box(0.22, 0.6, 0.24), 0x4a5a8a, 0, -0.3, 0, hip);
+    return hip;
+  });
+  return { root, body, torso, legs, walk: 0 };
+}
+
+function animate(character, moving, dt, speed) {
+  character.walk = moving ? character.walk + dt * speed * 2.2 : 0;
+  const swing = Math.sin(character.walk) * 0.6;
+  character.legs[0].rotation.x = swing;
+  character.legs[1].rotation.x = -swing;
+  character.body.position.y = Math.abs(Math.sin(character.walk)) * 0.08;
+}
+
+const me = makeCharacter(0xff9f43);
+const player = me.root;
 player.position.set(0, 0, 2);
-scene.add(player);
-const body = new THREE.Group();
-player.add(body);
-mesh(new THREE.CapsuleGeometry(0.4, 0.5, 4, 8), 0xff9f43, 0, 1.05, 0, body);
-mesh(new THREE.IcosahedronGeometry(0.38, 1), 0xffd9b3, 0, 1.9, 0, body);
-mesh(new THREE.ConeGeometry(0.3, 0.45, 8), 0x2e9e8f, 0, 2.4, 0, body);
-mesh(box(0.08, 0.1, 0.05), 0x333333, -0.13, 1.93, 0.36, body);
-mesh(box(0.08, 0.1, 0.05), 0x333333, 0.13, 1.93, 0.36, body);
-const legs = [-0.18, 0.18].map((x) => {
-  const hip = new THREE.Group();
-  hip.position.set(x, 0.6, 0);
-  player.add(hip);
-  mesh(box(0.22, 0.6, 0.24), 0x4a5a8a, 0, -0.3, 0, hip);
-  return hip;
-});
+
+// 다른 접속자
+const remotes = new Map();
+
+function nameTag(text) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  ctx.font = 'bold 32px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#333';
+  ctx.strokeText(text, 128, 32);
+  ctx.fillStyle = '#fff';
+  ctx.fillText(text, 128, 32);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: new THREE.CanvasTexture(canvas), depthTest: false,
+  }));
+  sprite.scale.set(3, 0.75, 1);
+  sprite.position.y = 3.1;
+  return sprite;
+}
+
+function setRemotePlayers(players) {
+  for (const [id, remote] of remotes) {
+    if (players[id]) continue;
+    scene.remove(remote.root);
+    remote.tag.material.map.dispose();
+    remote.tag.material.dispose();
+    remotes.delete(id);
+  }
+  for (const [id, data] of Object.entries(players)) {
+    let remote = remotes.get(id);
+    if (!remote) {
+      remote = makeCharacter(data.color);
+      remote.tag = nameTag(data.name);
+      remote.root.add(remote.tag);
+      remote.root.position.set(data.x, 0, data.z);
+      remotes.set(id, remote);
+    }
+    remote.goal = new THREE.Vector3(data.x, 0, data.z);
+    remote.heading = data.r;
+  }
+}
+
+function updateRemotes(dt) {
+  for (const remote of remotes.values()) {
+    const moving = remote.root.position.distanceTo(remote.goal) > 0.05;
+    // 0.1초마다 받는 위치 사이를 부드럽게 따라간다
+    remote.root.position.lerp(remote.goal, 1 - Math.exp(-12 * dt));
+    remote.root.rotation.y = remote.heading;
+    animate(remote, moving, dt, 5);
+  }
+}
 
 // 클릭 지점 표시
 const marker = new THREE.Mesh(
@@ -137,7 +208,9 @@ scene.add(marker);
 // 입력
 const keys = new Set();
 let target = null;
+let paused = false; // 로그인 화면이 떠 있는 동안
 addEventListener('keydown', (e) => {
+  if (paused) return;
   keys.add(e.code);
   if (e.code.startsWith('Arrow')) e.preventDefault();
 });
@@ -173,7 +246,6 @@ function blocked(x, z) {
 
 const forward = new THREE.Vector3();
 const move = new THREE.Vector3();
-let walk = 0;
 
 function update(dt) {
   const f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0)
@@ -213,11 +285,7 @@ function update(dt) {
   if (!moving) target = null;
   marker.visible = target !== null;
 
-  walk = moving ? walk + dt * speed * 2.2 : 0;
-  const swing = Math.sin(walk) * 0.6;
-  legs[0].rotation.x = swing;
-  legs[1].rotation.x = -swing;
-  body.position.y = Math.abs(Math.sin(walk)) * 0.08;
+  animate(me, moving, dt, speed);
 
   camera.position.add(delta);
   controls.target.set(player.position.x, 1.2, player.position.z);
@@ -233,6 +301,15 @@ addEventListener('resize', () => {
 controls.target.set(player.position.x, 1.2, player.position.z);
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
-  update(Math.min(clock.getDelta(), 0.05));
+  const dt = Math.min(clock.getDelta(), 0.05);
+  update(dt);
+  updateRemotes(dt);
   renderer.render(scene, camera);
+});
+
+startNet({
+  setPaused: (value) => { paused = value; },
+  setPlayerColor: (color) => { me.torso.material = material(color); },
+  getState: () => ({ x: player.position.x, z: player.position.z, r: player.rotation.y }),
+  setRemotePlayers,
 });

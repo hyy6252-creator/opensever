@@ -1,0 +1,17 @@
+{
+  "rules": {
+    "players": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['name', 'x', 'z', 'r', 'color'])",
+        "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 12" },
+        "x": { ".validate": "newData.isNumber() && newData.val() >= -30 && newData.val() <= 30" },
+        "z": { ".validate": "newData.isNumber() && newData.val() >= -30 && newData.val() <= 30" },
+        "r": { ".validate": "newData.isNumber()" },
+        "color": { ".validate": "newData.isNumber()" },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}
