@@ -37,7 +37,7 @@ controls.screenSpacePanning = false; // 땅을 따라 옮긴다
 controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
 controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN };
 controls.enableRotate = false; // 확대·축소만 된다
-controls.enableDamping = true;
+controls.enableDamping = false; // 손을 뗀 뒤 미끄러지면 누르는 곳이 빗나간다
 controls.minDistance = 28;
 controls.maxDistance = 140;
 
@@ -102,10 +102,10 @@ function house(x, z, wall, roof, facing) {
   rects.push({ x, z, hw: sideways ? 2.6 : 3.1, hd: sideways ? 3.1 : 2.6 });
 }
 
-house(-21, -20, 0xffe3b3, 0xe4695e, 0);
-house(21, -20, 0xd5ecff, 0x5b7fc7, 0);
-house(-21, 20, 0xf6d5ea, 0x8c6bb1, Math.PI);
-house(22, 20, 0xe7f5cf, 0xe09a3e, -Math.PI / 2);
+house(-24, -24, 0xffe3b3, 0xe4695e, 0);
+house(24, -24, 0xd5ecff, 0x5b7fc7, 0);
+house(-24, 24, 0xf6d5ea, 0x8c6bb1, Math.PI);
+house(24, 24, 0xe7f5cf, 0xe09a3e, -Math.PI / 2);
 
 function tree(x, z, s = 1) {
   mesh(new THREE.CylinderGeometry(0.25 * s, 0.35 * s, 1.4 * s, 6), 0x8a5a3b, x, 0.7 * s, z);
@@ -115,14 +115,14 @@ function tree(x, z, s = 1) {
 }
 
 [
-  [-27, -10], [-27, 4], [-26, 12], [-13, -26], [-3, -23], [3, -26], [27, -9], [26, 5],
-  [27, 12], [-11, 24], [4, 22], [13, 27], [-18, -6], [18, 6], [-6, -20], [6, 19], [-19, 8], [19, -8],
+  [-28, -10], [-28, 4], [-25, 12], [-12, -26], [-4, -23], [-17, -22], [27, -9], [25, 5], [28, 13],
+  [-12, 25], [4, 23], [13, 27], [-22, -7], [22, 7], [-6, -28], [6, 25], [-22, 9], [22, -8],
 ].forEach(([x, z], i) => tree(x, z, 0.85 + (i % 3) * 0.2));
 
 // 연못
-const pond = mesh(new THREE.CylinderGeometry(3.5, 3.5, 0.1, 10), 0x6cc4e8, 9, 0.05, -21);
+const pond = mesh(new THREE.CylinderGeometry(3.5, 3.5, 0.1, 10), 0x6cc4e8, 10, 0.05, -24);
 pond.castShadow = false;
-circles.push({ x: 9, z: -21, r: 3.5 });
+circles.push({ x: 10, z: -24, r: 3.5 });
 
 // 꽃 (충돌 없음)
 for (let i = 0; i < 140; i++) {
@@ -190,22 +190,24 @@ function makeCharacter(look, parent = scene) {
   skirt.push(part('pants', tube(0.31, 0.47, 0.4), 0, 0.68, 0, body));
   part('skin', new THREE.CylinderGeometry(0.1, 0.1, 0.14, 8), 0, 1.45, 0, body);
 
-  // 머리와 얼굴
-  part('skin', ball(0.4), 0, 1.84, 0, body).scale.set(1, 0.95, 0.95);
+  // 머리와 얼굴 (목 위는 head 에 모아 따로 돌린다)
+  const head = new THREE.Group();
+  body.add(head);
+  part('skin', ball(0.4), 0, 1.84, 0, head).scale.set(1, 0.95, 0.95);
   const eyes = [];
   for (const side of [-1, 1]) {
-    part('skin', ball(0.08), side * 0.39, 1.82, 0, body);
-    eyes.push(dot(0.055, 0x2b2b33, side * 0.14, 1.83, 0.36, 1, 1.35, 0.6));
-    eyes.push(dot(0.02, 0xffffff, side * 0.14 + 0.02, 1.87, 0.394, 1, 1, 0.5));
-    female.push(dot(0.06, 0xff9a9a, side * 0.24, 1.72, 0.31, 1.2, 0.7, 0.4));
-    const brow = mesh(box(0.14, 0.035, 0.03), 0x3a2a1e, side * 0.14, 1.95, 0.37, body);
+    part('skin', ball(0.08), side * 0.39, 1.82, 0, head);
+    eyes.push(dot(0.055, 0x2b2b33, side * 0.14, 1.83, 0.36, 1, 1.35, 0.6, head));
+    eyes.push(dot(0.02, 0xffffff, side * 0.14 + 0.02, 1.87, 0.394, 1, 1, 0.5, head));
+    female.push(dot(0.06, 0xff9a9a, side * 0.24, 1.72, 0.31, 1.2, 0.7, 0.4, head));
+    const brow = mesh(box(0.14, 0.035, 0.03), 0x3a2a1e, side * 0.14, 1.95, 0.37, head);
     brow.rotation.z = -side * 0.08;
     male.push(brow);
   }
-  dot(0.04, 0xb5524f, 0, 1.69, 0.36, 1.4, 0.6, 0.5);
+  dot(0.04, 0xb5524f, 0, 1.69, 0.36, 1.4, 0.6, 0.5, head);
   // 속눈썹
   for (const side of [-1, 1]) {
-    const lash = mesh(box(0.08, 0.022, 0.02), 0x2b2b33, side * 0.19, 1.89, 0.37, body);
+    const lash = mesh(box(0.08, 0.022, 0.02), 0x2b2b33, side * 0.19, 1.89, 0.37, head);
     lash.rotation.z = side * 0.6;
     female.push(lash);
   }
@@ -226,9 +228,9 @@ function makeCharacter(look, parent = scene) {
     return hip;
   });
 
-  const { hair, hats } = buildWardrobe(body, part);
+  const { hair, hats } = buildWardrobe(head, part);
 
-  const character = { root, figure, body, arms, legs, parts, hats, hair, male, female, trousers, skirt, walk: 0, air: 0, sitting: false, eyes, phase: Math.random() * 10 };
+  const character = { root, figure, body, head, arms, legs, parts, hats, hair, male, female, trousers, skirt, walk: 0, air: 0, sitting: false, eyes, phase: Math.random() * 10 };
   for (const eye of eyes) eye.userData.open = eye.scale.y;
   root.traverse((m) => {
     if (m.isMesh) m.material = softMaterial(m.material.color.getHex());
@@ -263,16 +265,20 @@ function startJump(character) {
 }
 
 // 가만히 있을 때의 숨쉬기, 몸의 흔들림, 눈 깜빡임. 사람마다 박자가 다르다
-function breathe(character, still) {
+function breathe(character, still, armRest = 0) {
   const time = performance.now() / 1000 + character.phase;
   const amount = still ? 1 : 0;
   const breath = Math.sin(time * 2.2) * amount;
-  // 몸을 부풀리면 풍선처럼 보여서, 크기는 두고 위아래로만 아주 살짝 움직인다
-  if (still) character.body.position.y = (breath + 1) * 0.006;
-  character.body.rotation.set(0, Math.sin(time * 0.45) * 0.045 * amount, Math.sin(time * 0.9) * 0.008 * amount);
+  // 몸을 부풀리면 풍선처럼 보여서, 크기는 두고 위아래로만 살짝 움직인다
+  if (still) character.body.position.y = (breath + 1) * 0.009;
+  // 고개를 좌우로 천천히 돌려 잠깐 머물고, 몸과 팔이 그 움직임을 따라간다
+  const gaze = THREE.MathUtils.clamp(Math.sin(time * 0.6) * 1.6, -1, 1) * amount;
+  character.head.rotation.y = gaze * 0.2;
+  character.body.rotation.set(0, gaze * 0.05, Math.sin(time * 0.9) * 0.01 * amount);
   character.arms.forEach((arm, i) => {
     const side = i ? 1 : -1;
-    arm.rotation.z = side * (0.18 + breath * 0.018);
+    arm.rotation.z = side * (0.18 + breath * 0.028);
+    if (still) arm.rotation.x = armRest + side * gaze * 0.06 + breath * 0.025;
   });
   const blinking = time % 3.7 < 0.13;
   for (const eye of character.eyes) eye.scale.y = eye.userData.open * (blinking ? 0.1 : 1);
@@ -300,7 +306,7 @@ function animate(character, moving, dt, speed) {
     for (const leg of character.legs) leg.rotation.x = onSeat ? -1.3 : -Math.PI / 2;
     for (const arm of character.arms) arm.rotation.x = -0.45;
   }
-  breathe(character, !moving && !jumping);
+  breathe(character, !moving && !jumping, sitting ? -0.45 : 0);
   const labelY = LABEL_Y + (sitting ? character.figure.position.y : 0);
   if (character.tag) character.tag.position.y = labelY;
   if (character.bubble) character.bubble.position.y = labelY;
@@ -752,7 +758,7 @@ function zoneLabel(text, x, y, z) {
 const zoneLabels = [];
 const { seats, seatObjects, animate: animatePlaza } = buildPlaza({ scene, mesh, box, circles, rects, label: zoneLabel });
 
-const drawMinimap = createMinimap({ half: HALF, circles, rects });
+const drawMinimap = createMinimap({ half: HALF, plaza: PLAZA_HALF, circles, rects });
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05);

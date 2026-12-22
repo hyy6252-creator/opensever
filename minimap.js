@@ -1,7 +1,7 @@
 // 오른쪽 위 미니맵. 화면에서 위쪽이 지도에서도 위쪽이 되도록 시점을 따라 돈다.
 const hex = (color) => `#${color.toString(16).padStart(6, '0')}`;
 
-export function createMinimap({ half, circles, rects }) {
+export function createMinimap({ half, plaza, circles, rects }) {
   const canvas = document.getElementById('minimap');
   const ctx = canvas.getContext('2d');
 
@@ -35,7 +35,7 @@ export function createMinimap({ half, circles, rects }) {
     ctx.fillRect(-half, -2, half * 2, 4);
     ctx.fillRect(-2, -half, 4, half * 2);
     ctx.fillStyle = '#f1ddbd'; // 광장
-    ctx.fillRect(-13, -13, 26, 26);
+    ctx.fillRect(-plaza, -plaza, plaza * 2, plaza * 2);
     for (const r of rects) {
       ctx.fillStyle = r.color || '#b5654a';
       ctx.fillRect(r.x - r.hw, r.z - r.hd, r.hw * 2, r.hd * 2);

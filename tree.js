@@ -4,7 +4,7 @@ import * as THREE from 'three';
 const TAU = Math.PI * 2;
 const UP = new THREE.Vector3(0, 1, 0);
 
-function canvasTexture(width, height, draw) {
+export function canvasTexture(width, height, draw) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -15,7 +15,7 @@ function canvasTexture(width, height, draw) {
 }
 
 // 가운데가 밝고 밖으로 옅어지는 빛무리
-const haloTexture = (color) => canvasTexture(64, 64, (ctx) => {
+export const haloTexture = (color) => canvasTexture(64, 64, (ctx) => {
   const gradient = ctx.createRadialGradient(32, 32, 2, 32, 32, 32);
   gradient.addColorStop(0, `rgba(${color}, 0.95)`);
   gradient.addColorStop(0.35, `rgba(${color}, 0.45)`);
