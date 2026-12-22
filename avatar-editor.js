@@ -79,16 +79,30 @@ export function setupAvatarEditor({ look, makeCharacter, applyLook, breathe, onC
     renderer.render(scene, camera);
   }
 
-  function choose(key, index) {
-    look[key] = index;
+  const resetButton = document.getElementById('avatar-reset');
+  const bareButton = document.getElementById('avatar-bare');
+  let opened = null; // 창을 열었을 때의 모습 (초기화하면 여기로 돌아간다)
+
+  function change(values) {
+    Object.assign(look, values);
     localStorage.setItem('look', JSON.stringify(look));
     applyLook(studio.preview.model, look);
     onChange();
     drawOptions();
+  }
+
+  function choose(key, index) {
+    change({ [key]: index });
     body.querySelector(`[data-choice="${key}-${index}"]`)?.focus();
   }
 
+  resetButton.addEventListener('click', () => change(opened));
+  // 옷은 남기고 걸친 것(모자, 손에 든 것)만 벗는다
+  bareButton.addEventListener('click', () => change({ hat: NO_HAT, item: 0 }));
+
   function drawOptions() {
+    resetButton.disabled = Object.keys(opened).every((key) => look[key] === opened[key]);
+    bareButton.disabled = look.hat === NO_HAT && look.item === 0;
     const scroll = body.scrollTop;
     body.replaceChildren(...TABS[tab].keys.map((key) => {
       const { label, values, groups } = OPTIONS[key];
@@ -176,6 +190,7 @@ export function setupAvatarEditor({ look, makeCharacter, applyLook, breathe, onC
     e.currentTarget.blur();
     studio ??= createStudio();
     applyLook(studio.preview.model, look);
+    opened = { ...look };
     turn = 0.35;
     dialog.showModal();
     drawOptions();

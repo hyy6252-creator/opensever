@@ -331,7 +331,6 @@ function jump() {
   setSitting(false);
   jumpCount += 1;
 }
-const sitButton = document.getElementById('sit-button');
 let seat = null; // 내가 앉아 있는 가구 자리
 let pendingSeat = null; // 걸어가서 앉으려는 자리
 
@@ -354,26 +353,13 @@ function setSitting(value) {
     seat = null;
   }
   me.sitting = value;
-  sitButton.textContent = value ? '일어서기' : '앉기';
 }
-sitButton.addEventListener('click', () => {
-  if (!paused) {
-    setSitting(!me.sitting);
-    target = null;
-  }
-  sitButton.blur();
-});
 // 편집기를 열 때 누르고 있던 키는 잊는다
 document.getElementById('avatar-button').addEventListener('click', () => keys.clear());
 const followButton = document.getElementById('follow-button');
 followButton.addEventListener('click', () => {
   following = true;
   followButton.blur(); // 스페이스바(점프)가 버튼에 먹히지 않게
-});
-
-document.getElementById('jump-button').addEventListener('click', (e) => {
-  jump();
-  e.currentTarget.blur();
 });
 
 // 다른 접속자
