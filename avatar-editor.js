@@ -1,0 +1,160 @@
+// 전체 화면 아바타 편집기: 큰 미리보기와, 고를 모양을 그림으로 보여준다
+import * as THREE from 'three';
+import { OPTIONS } from './avatar.js';
+
+const TABS = [
+  { name: '기본', keys: ['gender', 'skin'] },
+  { name: '머리', keys: ['hair', 'hairColor'] },
+  { name: '모자', keys: ['hat', 'hatColor'] },
+  { name: '옷', keys: ['shirt', 'pants'] },
+];
+const NO_HAT = OPTIONS.hat.values.indexOf('없음');
+
+// 그림으로 고르는 항목: 어느 부분을 어떻게 찍을지
+const THUMBNAILS = {
+  gender: { turn: 0.35, height: 1.3, distance: 5.4 },
+  hair: { turn: 0.75, height: 1.86, distance: 2.8, override: { hat: NO_HAT } },
+  hat: { turn: 0.45, height: 2.02, distance: 2.9 },
+};
+
+function createView(canvas) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x99aa88, 1.7));
+  const light = new THREE.DirectionalLight(0xfff2d6, 1.5);
+  light.position.set(3, 5, 6);
+  scene.add(light);
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+  return { renderer, scene, camera };
+}
+
+export function setupAvatarEditor({ look, makeCharacter, applyLook, onChange }) {
+  const dialog = document.getElementById('avatar');
+  const canvas = document.getElementById('avatar-preview');
+  const tabBar = document.getElementById('avatar-tabs');
+  const body = document.getElementById('avatar-options');
+  let studio = null; // 처음 열 때 만든다
+  let tab = 0;
+  let turn = 0.35;
+
+  function createStudio() {
+    const preview = createView(canvas);
+    preview.model = makeCharacter(look, preview.scene);
+    const shot = createView(document.createElement('canvas'));
+    shot.renderer.setSize(160, 160, false);
+    shot.model = makeCharacter(look, shot.scene);
+    return { preview, shot };
+  }
+
+  function thumbnail(key, index) {
+    const { renderer, scene, camera, model } = studio.shot;
+    const { turn: angle, height, distance, override } = THUMBNAILS[key];
+    applyLook(model, { ...look, ...override, [key]: index });
+    model.root.rotation.y = angle;
+    camera.position.set(0, height + 0.15, distance);
+    camera.lookAt(0, height, 0);
+    renderer.render(scene, camera);
+    return renderer.domElement.toDataURL();
+  }
+
+  function renderPreview() {
+    const { renderer, scene, camera, model } = studio.preview;
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    if (!width || !height) return;
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(width, height, false);
+    camera.aspect = width / height;
+    // 좁은 화면에서도 온몸이 보이도록 거리를 늘린다
+    const distance = 6.4 * Math.max(1, 0.7 / camera.aspect);
+    camera.position.set(0, 1.7, distance);
+    camera.lookAt(0, 1.3, 0);
+    camera.updateProjectionMatrix();
+    model.root.rotation.y = turn;
+    renderer.render(scene, camera);
+  }
+
+  function choose(key, index) {
+    look[key] = index;
+    localStorage.setItem('look', JSON.stringify(look));
+    applyLook(studio.preview.model, look);
+    onChange();
+    drawOptions();
+    body.querySelector(`[data-choice="${key}-${index}"]`)?.focus();
+  }
+
+  function drawOptions() {
+    const scroll = body.scrollTop;
+    body.replaceChildren(...TABS[tab].keys.map((key) => {
+      const { label, values } = OPTIONS[key];
+      const section = document.createElement('section');
+      const title = document.createElement('h3');
+      title.textContent = label;
+      const list = document.createElement('div');
+      list.className = THUMBNAILS[key] ? 'tiles' : 'swatches';
+      values.forEach((value, i) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.choice = `${key}-${i}`;
+        button.ariaPressed = String(look[key] === i);
+        if (THUMBNAILS[key]) {
+          const image = document.createElement('img');
+          image.src = thumbnail(key, i);
+          image.alt = '';
+          const name = document.createElement('span');
+          name.textContent = value;
+          button.append(image, name);
+        } else {
+          button.style.background = `#${value.toString(16).padStart(6, '0')}`;
+          button.ariaLabel = `${label} ${i + 1}`;
+        }
+        button.addEventListener('click', () => choose(key, i));
+        list.append(button);
+      });
+      section.append(title, list);
+      return section;
+    }));
+    body.scrollTop = scroll;
+  }
+
+  const tabs = TABS.map(({ name }, i) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = name;
+    button.ariaPressed = String(i === tab);
+    button.addEventListener('click', () => {
+      tab = i;
+      tabs.forEach((b, j) => { b.ariaPressed = String(i === j); });
+      body.scrollTop = 0;
+      drawOptions();
+    });
+    tabBar.append(button);
+    return button;
+  });
+
+  // 미리보기를 끌어서 돌려 본다
+  let dragX = null;
+  canvas.addEventListener('pointerdown', (e) => {
+    dragX = e.clientX;
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (dragX === null) return;
+    turn += (e.clientX - dragX) * 0.012;
+    dragX = e.clientX;
+  });
+  canvas.addEventListener('pointerup', () => { dragX = null; });
+  canvas.addEventListener('pointercancel', () => { dragX = null; });
+
+  document.getElementById('avatar-button').addEventListener('click', (e) => {
+    e.currentTarget.blur();
+    studio ??= createStudio();
+    applyLook(studio.preview.model, look);
+    turn = 0.35;
+    dialog.showModal();
+    drawOptions();
+    studio.preview.renderer.setAnimationLoop(renderPreview);
+  });
+  document.getElementById('avatar-done').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => studio.preview.renderer.setAnimationLoop(null));
+}

@@ -3,7 +3,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { startNet } from './net.js';
 import { watchUpdates } from './update.js';
 import { createMinimap } from './minimap.js';
-import { OPTIONS, pack, unpack, loadLook, setupAvatarPanel } from './avatar.js';
+import { buildWardrobe, COVERING_HATS } from './wardrobe.js';
+import { OPTIONS, pack, unpack, loadLook } from './avatar.js';
+import { setupAvatarEditor } from './avatar-editor.js';
 
 const HALF = 30; // 마을 크기의 절반
 const PLAYER_RADIUS = 0.45;
@@ -42,6 +44,15 @@ function material(color) {
     materials.set(color, new THREE.MeshStandardMaterial({ color, flatShading: true }));
   }
   return materials.get(color);
+}
+
+// 캐릭터는 각이 지지 않게 부드러운 재질을 쓴다. 왕관 안쪽이 보이도록 양면으로 그린다
+const softMaterials = new Map();
+function softMaterial(color) {
+  if (!softMaterials.has(color)) {
+    softMaterials.set(color, new THREE.MeshStandardMaterial({ color, roughness: 0.8, side: THREE.DoubleSide }));
+  }
+  return softMaterials.get(color);
 }
 
 function mesh(geometry, color, x, y, z, parent = scene) {
@@ -113,17 +124,18 @@ for (let i = 0; i < 140; i++) {
 // 캐릭터
 const JUMP_TIME = 0.6; // 초
 const JUMP_HEIGHT = 1.4;
+const SIT_DROP = 0.58;
 
-function makeCharacter(look) {
+function makeCharacter(look, parent = scene) {
   const root = new THREE.Group();
-  scene.add(root);
+  parent.add(root);
   // 점프는 figure 만 띄워서 이름표와 카메라는 흔들리지 않게 한다
   const figure = new THREE.Group();
   root.add(figure);
   const body = new THREE.Group();
   figure.add(body);
 
-  const parts = { shirt: [], pants: [], skin: [], hatColor: [] };
+  const parts = { shirt: [], pants: [], skin: [], hatColor: [], hairColor: [] };
   const part = (kind, geometry, x, y, z, parent) => {
     const m = mesh(geometry, 0xffffff, x, y, z, parent);
     parts[kind].push(m);
@@ -150,7 +162,7 @@ function makeCharacter(look) {
   const male = [];
   const female = [];
   male.push(part('pants', new THREE.CylinderGeometry(0.29, 0.26, 0.18, 12), 0, 0.76, 0, body));
-  female.push(part('pants', new THREE.CylinderGeometry(0.27, 0.46, 0.4, 16), 0, 0.68, 0, body));
+  female.push(part('pants', new THREE.CylinderGeometry(0.31, 0.47, 0.4, 24), 0, 0.68, 0, body));
   part('skin', new THREE.CylinderGeometry(0.1, 0.1, 0.14, 8), 0, 1.45, 0, body);
 
   // 머리와 얼굴
@@ -185,48 +197,25 @@ function makeCharacter(look) {
     return hip;
   });
 
-  // 모자 모양. 순서는 OPTIONS.hat 과 같다
-  const hats = [0, 1, 2, 3].map(() => pivot(0, 0, body));
-  const cap = (r, portion) => new THREE.SphereGeometry(r, 16, 10, 0, Math.PI * 2, 0, Math.PI * portion);
-  // 모자를 쓰면 아래로 갈색 머리가 보인다
-  for (const hat of hats.slice(0, 3)) {
-    mesh(cap(0.42, 0.4), 0x6b4a32, 0, 1.85, -0.02, hat).rotation.x = -0.35;
-  }
-  part('hatColor', new THREE.ConeGeometry(0.27, 0.45, 16), 0, 2.37, 0, hats[0]);
-  part('hatColor', cap(0.42, 0.32), 0, 1.89, 0, hats[1]);
-  part('hatColor', box(0.34, 0.05, 0.24), 0, 2.1, 0.41, hats[1]);
-  part('hatColor', new THREE.CylinderGeometry(0.62, 0.62, 0.05, 20), 0, 2.12, 0, hats[2]);
-  part('hatColor', new THREE.CylinderGeometry(0.27, 0.34, 0.26, 16), 0, 2.26, 0, hats[2]);
-  part('hatColor', cap(0.44, 0.38), 0, 1.86, -0.02, hats[3]).rotation.x = -0.35;
-  part('hatColor', ball(0.36), 0, 1.78, -0.12, hats[3]).scale.set(1.15, 1.05, 0.85);
-  for (const side of [-1, 0, 1]) {
-    part('hatColor', ball(0.14), side * 0.18, 2.12 - Math.abs(side) * 0.05, 0.25, hats[3]).scale.set(1.1, 0.65, 0.8);
-  }
+  const { hair, hats } = buildWardrobe(body, part);
 
-  // 여자는 긴 머리. 모자를 쓰면 갈색, '머리' 모양이면 고른 색
-  hats.forEach((hat, i) => {
-    const pieces = [
-      [ball(0.36), 0, 1.66, -0.16, 1.2, 1.3, 0.75],
-      [limb(0.09, 0.34), -0.37, 1.6, -0.04, 1, 1, 1],
-      [limb(0.09, 0.34), 0.37, 1.6, -0.04, 1, 1, 1],
-    ];
-    for (const [geometry, x, y, z, sx, sy, sz] of pieces) {
-      const hair = i === 3 ? part('hatColor', geometry, x, y, z, hat) : mesh(geometry, 0x6b4a32, x, y, z, hat);
-      hair.scale.set(sx, sy, sz);
-      female.push(hair);
-    }
+  const character = { root, figure, body, arms, legs, parts, hats, hair, male, female, walk: 0, air: 0, sitting: false };
+  root.traverse((m) => {
+    if (m.isMesh) m.material = softMaterial(m.material.color.getHex());
   });
-
-  const character = { root, figure, body, arms, legs, parts, hats, male, female, walk: 0, air: 0 };
   applyLook(character, look);
   return character;
 }
 
 function applyLook(character, look) {
   for (const [kind, meshes] of Object.entries(character.parts)) {
-    for (const m of meshes) m.material = material(OPTIONS[kind].values[look[kind]]);
+    for (const m of meshes) m.material = softMaterial(OPTIONS[kind].values[look[kind]]);
   }
   character.hats.forEach((hat, i) => { hat.visible = i === look.hat; });
+  character.hair.forEach(({ base, top }, i) => {
+    base.visible = i === look.hair;
+    top.visible = i === look.hair && !COVERING_HATS.has(look.hat);
+  });
   for (const m of character.male) m.visible = look.gender === 0;
   for (const m of character.female) m.visible = look.gender === 1;
 }
@@ -250,6 +239,16 @@ function animate(character, moving, dt, speed) {
   character.body.position.y = jumping ? 0 : Math.abs(Math.sin(character.walk)) * 0.08;
   const t = 1 - character.air / JUMP_TIME;
   character.figure.position.y = jumping ? 4 * JUMP_HEIGHT * t * (1 - t) : 0;
+  const sitting = character.sitting && !moving && !jumping;
+  if (sitting) {
+    // 엉덩이를 땅에 내리고 다리를 앞으로 뻗는다
+    character.figure.position.y = -SIT_DROP;
+    character.body.position.y = 0;
+    for (const leg of character.legs) leg.rotation.x = -Math.PI / 2;
+    for (const arm of character.arms) arm.rotation.x = -0.45;
+  }
+  if (character.tag) character.tag.position.y = LABEL_Y - (sitting ? SIT_DROP : 0);
+  if (character.bubble) character.bubble.position.y = LABEL_Y - (sitting ? SIT_DROP : 0);
 }
 
 const myLook = loadLook();
@@ -257,11 +256,27 @@ let jumpCount = 0;
 const me = makeCharacter(myLook);
 const player = me.root;
 player.position.set(0, 0, 2);
-setupAvatarPanel(myLook, () => applyLook(me, myLook));
+setupAvatarEditor({ look: myLook, makeCharacter, applyLook, onChange: () => applyLook(me, myLook) });
 
 function jump() {
-  if (!paused && startJump(me)) jumpCount += 1;
+  if (paused || !startJump(me)) return;
+  setSitting(false);
+  jumpCount += 1;
 }
+const sitButton = document.getElementById('sit-button');
+function setSitting(value) {
+  me.sitting = value;
+  sitButton.textContent = value ? '일어서기' : '앉기';
+}
+sitButton.addEventListener('click', () => {
+  if (!paused) {
+    setSitting(!me.sitting);
+    target = null;
+  }
+  sitButton.blur();
+});
+// 편집기를 열 때 누르고 있던 키는 잊는다
+document.getElementById('avatar-button').addEventListener('click', () => keys.clear());
 document.getElementById('jump-button').addEventListener('click', (e) => {
   jump();
   e.currentTarget.blur();
@@ -275,8 +290,10 @@ const LABEL_Y = 2.6;
 const NAME_HEIGHT = 30; // 화면 픽셀
 
 function labelSprite(canvas, width, height) {
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: new THREE.CanvasTexture(canvas), depthTest: false, sizeAttenuation: false,
+    map, depthTest: false, sizeAttenuation: false, toneMapped: false, fog: false,
   }));
   sprite.userData = { width, height };
   sprite.position.y = LABEL_Y;
@@ -317,7 +334,7 @@ function setRemotePlayers(players) {
   }
   for (const [id, data] of Object.entries(players)) {
     let remote = remotes.get(id);
-    const { look, jumps } = unpack(data.color);
+    const { look, jumps, sitting } = unpack(data.color);
     if (!remote) {
       remote = makeCharacter(look);
       remote.jumps = jumps;
@@ -327,6 +344,7 @@ function setRemotePlayers(players) {
       remotes.set(id, remote);
     }
     applyLook(remote, look);
+    remote.sitting = sitting;
     remote.name = data.name;
     remote.color = OPTIONS.shirt.values[look.shirt];
     if (remote.jumps !== jumps) {
@@ -344,7 +362,7 @@ const BUBBLE_MS = 5000;
 function bubbleSprite(text) {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
-  const font = '30px system-ui, sans-serif';
+  const font = '600 30px system-ui, sans-serif';
   ctx.font = font;
   const lines = [''];
   for (const ch of text) {
@@ -359,7 +377,7 @@ function bubbleSprite(text) {
   ctx.beginPath();
   ctx.roundRect(0, 0, canvas.width, canvas.height, 24);
   ctx.fill();
-  ctx.fillStyle = '#333';
+  ctx.fillStyle = '#111';
   ctx.font = font;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -419,10 +437,17 @@ const keys = new Set();
 let target = null;
 let paused = false; // 로그인 화면이 떠 있는 동안
 addEventListener('keydown', (e) => {
-  if (paused || e.target instanceof HTMLInputElement) return;
+  if (paused || e.target instanceof HTMLInputElement || document.querySelector('dialog[open]')) return;
   if (e.code === 'Space') {
     e.preventDefault();
     if (!e.repeat) jump();
+    return;
+  }
+  if (e.code === 'KeyC' && !e.ctrlKey && !e.metaKey) {
+    if (!e.repeat) {
+      setSitting(!me.sitting);
+      target = null;
+    }
     return;
   }
   keys.add(e.code);
@@ -511,6 +536,8 @@ function update(dt) {
     }
   }
 
+  if (move.lengthSq() > 0 && me.sitting) setSitting(false);
+
   const before = player.position.clone();
   if (move.lengthSq() > 0) {
     // 축별로 검사해서 벽을 따라 미끄러지게 한다
@@ -571,7 +598,7 @@ startNet({
     x: player.position.x,
     z: player.position.z,
     r: player.rotation.y,
-    color: pack(myLook, jumpCount), // 아바타와 점프 횟수
+    color: pack(myLook, jumpCount, me.sitting), // 아바타, 점프 횟수, 앉기
   }),
   setRemotePlayers,
   say,

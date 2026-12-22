@@ -1,21 +1,23 @@
-// 아바타 선택지, 저장, 설정 창
+// 아바타 선택지와 저장
 export const OPTIONS = {
   shirt: { label: '윗옷', values: [0xff9f43, 0xef5777, 0x575fcf, 0x0be881, 0xffd32a, 0x34ace0, 0xf5f6fa, 0x2f3542] },
   pants: { label: '바지', values: [0x4a5a8a, 0x2f3542, 0x8a5a3b, 0x6ab04c, 0xb33939, 0xd1ccc0, 0x706fd3, 0x227093] },
-  hat: { label: '모자', values: ['고깔', '캡', '챙모자', '머리'] },
-  hatColor: { label: '모자·머리색', values: [0x2e9e8f, 0xe4695e, 0x3b3b98, 0xf6b93b, 0x2d2d2d, 0x8a5a3b, 0xff9ff3, 0xf5f6fa] },
+  hat: { label: '모자', values: ['고깔', '캡', '챙모자', '없음', '비니', '왕관', '리본', '헤드폰', '고양이귀', '신사모'] },
+  hatColor: { label: '모자색', values: [0x2e9e8f, 0xe4695e, 0x3b3b98, 0xf6b93b, 0x2d2d2d, 0x8a5a3b, 0xff9ff3, 0xf5f6fa] },
   skin: { label: '피부', values: [0xffd9b3, 0xf1c27d, 0xc68642, 0x8d5524] },
   gender: { label: '성별', values: ['남', '여'] },
+  hair: { label: '머리 모양', values: ['짧은', '긴', '단발', '포니테일', '양갈래', '똥머리', '뾰족', '뽀글'] },
+  hairColor: { label: '머리색', values: [0x6b4a32, 0x2d2d2d, 0xb5793f, 0xf2d27a, 0xd9534f, 0xff9ff3, 0x4a69bd, 0xdfe4ea] },
 };
 
 // 데이터베이스 규칙을 바꾸지 않으려고 players/{uid}/color 숫자 하나에
-// 아바타(아래 LOOK_RANGE 미만)와 점프 횟수(그 위)를 함께 담는다
-const BASE = 8;
+// 아바타(아래 LOOK_RANGE 미만)와 앉기 여부, 점프 횟수(그 위)를 함께 담는다
+const BASE = 16; // 항목 하나에 넣을 수 있는 최대 선택지 수
 const KEYS = Object.keys(OPTIONS);
 const LOOK_RANGE = BASE ** KEYS.length;
 
-export function pack(look, jumps) {
-  return KEYS.reduce((code, key, i) => code + look[key] * BASE ** i, 0) + jumps * LOOK_RANGE;
+export function pack(look, jumps, sitting = false) {
+  return KEYS.reduce((code, key, i) => code + look[key] * BASE ** i, 0) + (jumps * 2 + (sitting ? 1 : 0)) * LOOK_RANGE;
 }
 
 export function unpack(code) {
@@ -23,7 +25,8 @@ export function unpack(code) {
   KEYS.forEach((key, i) => {
     look[key] = (Math.floor(code / BASE ** i) % BASE) % OPTIONS[key].values.length;
   });
-  return { look, jumps: Math.floor(code / LOOK_RANGE) };
+  const state = Math.floor(code / LOOK_RANGE);
+  return { look, jumps: Math.floor(state / 2), sitting: state % 2 === 1 };
 }
 
 export function loadLook() {
@@ -39,47 +42,8 @@ export function loadLook() {
     look[key] = Number.isInteger(value) && value >= 0 && value < count ? value
       : key === 'shirt' ? Math.floor(Math.random() * count) : 0;
   }
+  // 머리 모양이 생기기 전에 여자를 고른 사람은 긴 머리를 유지한다
+  if (saved.hair === undefined && look.gender === 1) look.hair = 1;
   localStorage.setItem('look', JSON.stringify(look));
   return look;
-}
-
-export function setupAvatarPanel(look, onChange) {
-  const panel = document.getElementById('avatar');
-  const toggle = document.getElementById('avatar-button');
-  const rows = document.getElementById('avatar-rows');
-
-  for (const key of KEYS) {
-    const row = document.createElement('div');
-    const title = document.createElement('b');
-    title.textContent = OPTIONS[key].label;
-    row.append(title);
-    const buttons = OPTIONS[key].values.map((value, i) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      if (typeof value === 'number') {
-        button.className = 'swatch';
-        button.style.background = `#${value.toString(16).padStart(6, '0')}`;
-        button.ariaLabel = `${OPTIONS[key].label} ${i + 1}`;
-      } else {
-        button.textContent = value;
-      }
-      button.ariaPressed = String(look[key] === i);
-      button.addEventListener('click', () => {
-        look[key] = i;
-        buttons.forEach((b, j) => { b.ariaPressed = String(i === j); });
-        localStorage.setItem('look', JSON.stringify(look));
-        onChange();
-        button.blur();
-      });
-      row.append(button);
-      return button;
-    });
-    if (key === 'gender') rows.prepend(row);
-    else rows.append(row);
-  }
-
-  toggle.addEventListener('click', () => {
-    panel.hidden = !panel.hidden;
-    toggle.blur();
-  });
 }
