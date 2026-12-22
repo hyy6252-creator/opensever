@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>몽글 마을</title>
+  <link rel="icon" href="data:,">
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #a8dcf0; }
+    canvas { display: block; touch-action: none; }
+    #help {
+      position: fixed; left: 12px; top: 12px; padding: 10px 14px;
+      background: rgba(255, 255, 255, .85); border-radius: 12px;
+      font: 13px/1.6 system-ui, sans-serif; color: #333; user-select: none;
+    }
+    #help b { font-size: 15px; }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="help">
+    <b>몽글 마을</b><br>
+    이동: WASD / 방향키, 또는 바닥 클릭<br>
+    달리기: Shift<br>
+    시점: 드래그로 회전, 휠로 확대
+  </div>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

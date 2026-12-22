@@ -1,0 +1,238 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const HALF = 30; // 마을 크기의 절반
+const PLAYER_RADIUS = 0.45;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xa8dcf0);
+scene.fog = new THREE.Fog(0xa8dcf0, 45, 90);
+
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 200);
+camera.position.set(12, 14, 16);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enablePan = false;
+controls.enableDamping = true;
+controls.minDistance = 8;
+controls.maxDistance = 40;
+controls.maxPolarAngle = Math.PI * 0.45;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x88aa66, 1.4));
+const sun = new THREE.DirectionalLight(0xfff2d6, 1.8);
+sun.position.set(20, 30, 10);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, far: 100 });
+scene.add(sun);
+
+const materials = new Map();
+function material(color) {
+  if (!materials.has(color)) {
+    materials.set(color, new THREE.MeshStandardMaterial({ color, flatShading: true }));
+  }
+  return materials.get(color);
+}
+
+function mesh(geometry, color, x, y, z, parent = scene) {
+  const m = new THREE.Mesh(geometry, material(color));
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+
+// 바닥과 길
+const ground = mesh(box(HALF * 2, 1, HALF * 2), 0x8fce6a, 0, -0.5, 0);
+ground.castShadow = false;
+mesh(box(HALF * 2, 0.04, 4), 0xd9c29a, 0, 0.02, 0).castShadow = false;
+mesh(box(4, 0.04, HALF * 2), 0xd9c29a, 0, 0.03, 0).castShadow = false;
+
+// 충돌 영역: 원(나무)과 사각형(집, 연못)
+const circles = [];
+const rects = [];
+
+function house(x, z, wall, roof, facing) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.rotation.y = facing;
+  scene.add(g);
+  mesh(box(6, 3.2, 5), wall, 0, 1.6, 0, g);
+  const top = mesh(new THREE.ConeGeometry(4.6, 2.4, 4), roof, 0, 4.4, 0, g);
+  top.rotation.y = Math.PI / 4;
+  mesh(box(1.2, 2, 0.15), 0x8a5a3b, 0, 1, 2.55, g);
+  mesh(box(1, 1, 0.12), 0xbfe6ff, -2, 1.8, 2.55, g);
+  mesh(box(1, 1, 0.12), 0xbfe6ff, 2, 1.8, 2.55, g);
+  // facing은 90도 단위만 사용
+  const sideways = Math.abs(Math.sin(facing)) > 0.5;
+  rects.push({ x, z, hw: sideways ? 2.6 : 3.1, hd: sideways ? 3.1 : 2.6 });
+}
+
+house(-11, -10, 0xffe3b3, 0xe4695e, 0);
+house(11, -10, 0xd5ecff, 0x5b7fc7, 0);
+house(-11, 10, 0xf6d5ea, 0x8c6bb1, Math.PI);
+house(13, 11, 0xe7f5cf, 0xe09a3e, -Math.PI / 2);
+
+function tree(x, z, s = 1) {
+  mesh(new THREE.CylinderGeometry(0.25 * s, 0.35 * s, 1.4 * s, 6), 0x8a5a3b, x, 0.7 * s, z);
+  mesh(new THREE.IcosahedronGeometry(1.2 * s, 0), 0x4fa35a, x, 2.2 * s, z);
+  mesh(new THREE.IcosahedronGeometry(0.8 * s, 0), 0x66bb6a, x, 3.2 * s, z);
+  circles.push({ x, z, r: 0.45 * s });
+}
+
+[
+  [-22, -20], [-18, -5], [-24, 6], [-20, 20], [-7, 20], [-5, -21], [6, -19], [20, -21],
+  [24, -7], [21, 5], [23, 22], [6, 22], [-26, -12], [16, -3], [-17, 4], [4, 9],
+].forEach(([x, z], i) => tree(x, z, 0.85 + (i % 3) * 0.2));
+
+// 연못
+const pond = mesh(new THREE.CylinderGeometry(3.5, 3.5, 0.1, 10), 0x6cc4e8, 9, 0.05, -21);
+pond.castShadow = false;
+circles.push({ x: 9, z: -21, r: 3.5 });
+
+// 꽃 (충돌 없음)
+for (let i = 0; i < 140; i++) {
+  const x = ((i * 37.7) % (HALF * 2 - 4)) - HALF + 2;
+  const z = ((i * 91.3) % (HALF * 2 - 4)) - HALF + 2;
+  if (Math.abs(x) < 3 || Math.abs(z) < 3) continue;
+  mesh(new THREE.OctahedronGeometry(0.14), [0xffffff, 0xffd54f, 0xff8fab][i % 3], x, 0.14, z);
+}
+
+// 캐릭터
+const player = new THREE.Group();
+player.position.set(0, 0, 2);
+scene.add(player);
+const body = new THREE.Group();
+player.add(body);
+mesh(new THREE.CapsuleGeometry(0.4, 0.5, 4, 8), 0xff9f43, 0, 1.05, 0, body);
+mesh(new THREE.IcosahedronGeometry(0.38, 1), 0xffd9b3, 0, 1.9, 0, body);
+mesh(new THREE.ConeGeometry(0.3, 0.45, 8), 0x2e9e8f, 0, 2.4, 0, body);
+mesh(box(0.08, 0.1, 0.05), 0x333333, -0.13, 1.93, 0.36, body);
+mesh(box(0.08, 0.1, 0.05), 0x333333, 0.13, 1.93, 0.36, body);
+const legs = [-0.18, 0.18].map((x) => {
+  const hip = new THREE.Group();
+  hip.position.set(x, 0.6, 0);
+  player.add(hip);
+  mesh(box(0.22, 0.6, 0.24), 0x4a5a8a, 0, -0.3, 0, hip);
+  return hip;
+});
+
+// 클릭 지점 표시
+const marker = new THREE.Mesh(
+  new THREE.RingGeometry(0.35, 0.5, 24),
+  new THREE.MeshBasicMaterial({ color: 0xffffff }),
+);
+marker.rotation.x = -Math.PI / 2;
+marker.visible = false;
+scene.add(marker);
+
+// 입력
+const keys = new Set();
+let target = null;
+addEventListener('keydown', (e) => {
+  keys.add(e.code);
+  if (e.code.startsWith('Arrow')) e.preventDefault();
+});
+addEventListener('keyup', (e) => keys.delete(e.code));
+addEventListener('blur', () => keys.clear());
+
+const raycaster = new THREE.Raycaster();
+let pressed = null;
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  pressed = e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
+});
+renderer.domElement.addEventListener('pointerup', (e) => {
+  // 드래그(시점 회전)는 클릭으로 보지 않는다
+  if (!pressed || Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 6) return;
+  raycaster.setFromCamera(
+    new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1),
+    camera,
+  );
+  const hit = raycaster.intersectObject(ground)[0];
+  if (!hit) return;
+  target = new THREE.Vector3(hit.point.x, 0, hit.point.z);
+  marker.position.set(target.x, 0.08, target.z);
+  marker.visible = true;
+});
+
+function blocked(x, z) {
+  const limit = HALF - PLAYER_RADIUS;
+  if (Math.abs(x) > limit || Math.abs(z) > limit) return true;
+  if (circles.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + PLAYER_RADIUS)) return true;
+  return rects.some((r) =>
+    Math.abs(x - r.x) < r.hw + PLAYER_RADIUS && Math.abs(z - r.z) < r.hd + PLAYER_RADIUS);
+}
+
+const forward = new THREE.Vector3();
+const move = new THREE.Vector3();
+let walk = 0;
+
+function update(dt) {
+  const f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0)
+    - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
+  const s = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0)
+    - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+  const speed = keys.has('ShiftLeft') || keys.has('ShiftRight') ? 9 : 5;
+  let step = speed * dt;
+
+  move.set(0, 0, 0);
+  if (f || s) {
+    target = null;
+    camera.getWorldDirection(forward).setY(0).normalize();
+    move.set(forward.x * f - forward.z * s, 0, forward.z * f + forward.x * s).normalize();
+  } else if (target) {
+    move.subVectors(target, player.position).setY(0);
+    const distance = move.length();
+    if (distance < 0.05) target = null;
+    else {
+      step = Math.min(step, distance);
+      move.divideScalar(distance);
+    }
+  }
+
+  const before = player.position.clone();
+  if (move.lengthSq() > 0) {
+    // 축별로 검사해서 벽을 따라 미끄러지게 한다
+    const nx = player.position.x + move.x * step;
+    if (!blocked(nx, player.position.z)) player.position.x = nx;
+    const nz = player.position.z + move.z * step;
+    if (!blocked(player.position.x, nz)) player.position.z = nz;
+    player.rotation.y = Math.atan2(move.x, move.z);
+  }
+
+  const delta = player.position.clone().sub(before);
+  const moving = delta.lengthSq() > 1e-8;
+  if (!moving) target = null;
+  marker.visible = target !== null;
+
+  walk = moving ? walk + dt * speed * 2.2 : 0;
+  const swing = Math.sin(walk) * 0.6;
+  legs[0].rotation.x = swing;
+  legs[1].rotation.x = -swing;
+  body.position.y = Math.abs(Math.sin(walk)) * 0.08;
+
+  camera.position.add(delta);
+  controls.target.set(player.position.x, 1.2, player.position.z);
+  controls.update();
+}
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+controls.target.set(player.position.x, 1.2, player.position.z);
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  update(Math.min(clock.getDelta(), 0.05));
+  renderer.render(scene, camera);
+});
