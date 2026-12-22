@@ -192,10 +192,11 @@ function makeCharacter(look, parent = scene) {
 
   // 머리와 얼굴
   part('skin', ball(0.4), 0, 1.84, 0, body).scale.set(1, 0.95, 0.95);
+  const eyes = [];
   for (const side of [-1, 1]) {
     part('skin', ball(0.08), side * 0.39, 1.82, 0, body);
-    dot(0.055, 0x2b2b33, side * 0.14, 1.83, 0.36, 1, 1.35, 0.6);
-    dot(0.02, 0xffffff, side * 0.14 + 0.02, 1.87, 0.394, 1, 1, 0.5);
+    eyes.push(dot(0.055, 0x2b2b33, side * 0.14, 1.83, 0.36, 1, 1.35, 0.6));
+    eyes.push(dot(0.02, 0xffffff, side * 0.14 + 0.02, 1.87, 0.394, 1, 1, 0.5));
     female.push(dot(0.06, 0xff9a9a, side * 0.24, 1.72, 0.31, 1.2, 0.7, 0.4));
     const brow = mesh(box(0.14, 0.035, 0.03), 0x3a2a1e, side * 0.14, 1.95, 0.37, body);
     brow.rotation.z = -side * 0.08;
@@ -227,7 +228,8 @@ function makeCharacter(look, parent = scene) {
 
   const { hair, hats } = buildWardrobe(body, part);
 
-  const character = { root, figure, body, arms, legs, parts, hats, hair, male, female, trousers, skirt, walk: 0, air: 0, sitting: false };
+  const character = { root, figure, body, arms, legs, parts, hats, hair, male, female, trousers, skirt, walk: 0, air: 0, sitting: false, eyes, phase: Math.random() * 10 };
+  for (const eye of eyes) eye.userData.open = eye.scale.y;
   root.traverse((m) => {
     if (m.isMesh) m.material = softMaterial(m.material.color.getHex());
   });
@@ -260,6 +262,22 @@ function startJump(character) {
   return true;
 }
 
+// 가만히 있을 때의 숨쉬기, 몸의 흔들림, 눈 깜빡임. 사람마다 박자가 다르다
+function breathe(character, still) {
+  const time = performance.now() / 1000 + character.phase;
+  const amount = still ? 1 : 0;
+  const breath = Math.sin(time * 2.2) * amount;
+  // 몸을 부풀리면 풍선처럼 보여서, 크기는 두고 위아래로만 아주 살짝 움직인다
+  if (still) character.body.position.y = (breath + 1) * 0.006;
+  character.body.rotation.set(0, Math.sin(time * 0.45) * 0.045 * amount, Math.sin(time * 0.9) * 0.008 * amount);
+  character.arms.forEach((arm, i) => {
+    const side = i ? 1 : -1;
+    arm.rotation.z = side * (0.18 + breath * 0.018);
+  });
+  const blinking = time % 3.7 < 0.13;
+  for (const eye of character.eyes) eye.scale.y = eye.userData.open * (blinking ? 0.1 : 1);
+}
+
 function animate(character, moving, dt, speed) {
   character.walk = moving ? character.walk + dt * speed * 2.2 : 0;
   character.air = Math.max(0, character.air - dt);
@@ -282,6 +300,7 @@ function animate(character, moving, dt, speed) {
     for (const leg of character.legs) leg.rotation.x = onSeat ? -1.3 : -Math.PI / 2;
     for (const arm of character.arms) arm.rotation.x = -0.45;
   }
+  breathe(character, !moving && !jumping);
   const labelY = LABEL_Y + (sitting ? character.figure.position.y : 0);
   if (character.tag) character.tag.position.y = labelY;
   if (character.bubble) character.bubble.position.y = labelY;
@@ -292,7 +311,7 @@ let jumpCount = 0;
 const me = makeCharacter(myLook);
 const player = me.root;
 player.position.set(0, 0, 6);
-setupAvatarEditor({ look: myLook, makeCharacter, applyLook, onChange: () => applyLook(me, myLook) });
+setupAvatarEditor({ look: myLook, makeCharacter, applyLook, breathe, onChange: () => applyLook(me, myLook) });
 
 function jump() {
   if (paused || !startJump(me)) return;

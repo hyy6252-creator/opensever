@@ -29,7 +29,7 @@ function createView(canvas) {
   return { renderer, scene, camera };
 }
 
-export function setupAvatarEditor({ look, makeCharacter, applyLook, onChange }) {
+export function setupAvatarEditor({ look, makeCharacter, applyLook, breathe, onChange }) {
   const dialog = document.getElementById('avatar');
   const canvas = document.getElementById('avatar-preview');
   const tabBar = document.getElementById('avatar-tabs');
@@ -72,6 +72,7 @@ export function setupAvatarEditor({ look, makeCharacter, applyLook, onChange }) 
     camera.lookAt(0, 1.3, 0);
     camera.updateProjectionMatrix();
     model.root.rotation.y = turn;
+    breathe(model, true);
     renderer.render(scene, camera);
   }
 
