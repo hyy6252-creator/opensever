@@ -16,10 +16,18 @@ export async function watchUpdates() {
   const banner = document.getElementById('update');
   let current = (await fetchVersion())?.version;
 
-  document.getElementById('update-button').addEventListener('click', async () => {
+  const refresh = async () => {
     // 브라우저에 저장된 예전 파일까지 새로 받은 뒤 다시 연다
     await Promise.allSettled(FILES.map((file) => fetch(file, { cache: 'reload' })));
     location.reload();
+  };
+  document.getElementById('update-button').addEventListener('click', refresh);
+  // 알림이 떠 있을 때만 Shift+R 로 새로고침한다. 채팅 입력 중에는 글자로 친다.
+  addEventListener('keydown', (e) => {
+    if (banner.hidden || e.repeat || e.target instanceof HTMLInputElement) return;
+    if (e.code !== 'KeyR' || !e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault();
+    refresh();
   });
 
   const check = async () => {
