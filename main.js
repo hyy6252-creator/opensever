@@ -18,17 +18,24 @@ document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xa8dcf0);
-scene.fog = new THREE.Fog(0xa8dcf0, 45, 90);
 
-const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 200);
-camera.position.set(12, 14, 16);
+// 고정 쿼터뷰(아이소메트릭). 화각을 좁게 하고 멀리서 봐서 원근감을 거의 없앤다
+const camera = new THREE.PerspectiveCamera(14, innerWidth / innerHeight, 1, 400);
+const VIEW_DISTANCE = 95;
+const VIEW_TILT = THREE.MathUtils.degToRad(35); // 내려다보는 각도
+const VIEW_TURN = Math.PI / 4; // 마을을 대각선으로 본다
+camera.position.set(
+  VIEW_DISTANCE * Math.cos(VIEW_TILT) * Math.sin(VIEW_TURN),
+  1.2 + VIEW_DISTANCE * Math.sin(VIEW_TILT),
+  2 + VIEW_DISTANCE * Math.cos(VIEW_TILT) * Math.cos(VIEW_TURN),
+);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enablePan = false;
+controls.enableRotate = false; // 확대·축소만 된다
 controls.enableDamping = true;
-controls.minDistance = 8;
-controls.maxDistance = 40;
-controls.maxPolarAngle = Math.PI * 0.45;
+controls.minDistance = 28;
+controls.maxDistance = 140;
 
 scene.add(new THREE.HemisphereLight(0xffffff, 0x88aa66, 1.4));
 const sun = new THREE.DirectionalLight(0xfff2d6, 1.8);
