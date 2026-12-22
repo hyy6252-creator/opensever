@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { startNet } from './net.js';
+import { watchUpdates } from './update.js';
 
 const HALF = 30; // 마을 크기의 절반
 const PLAYER_RADIUS = 0.45;
@@ -368,6 +369,8 @@ renderer.setAnimationLoop(() => {
   expireBubbles();
   renderer.render(scene, camera);
 });
+
+watchUpdates();
 
 startNet({
   setPaused: (value) => { paused = value; },

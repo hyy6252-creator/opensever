@@ -29,6 +29,13 @@
       box-sizing: border-box; width: 100%; font: inherit; padding: 8px 12px;
       border: 1px solid #ccc; border-radius: 12px;
     }
+    #update {
+      position: fixed; z-index: 1; top: 12px; right: 12px; max-width: 260px; padding: 12px 16px;
+      background: #fff3bf; border-radius: 12px; box-shadow: 0 4px 16px rgba(0, 0, 0, .2);
+      font: 14px/1.5 system-ui, sans-serif; color: #333;
+    }
+    #update[hidden] { display: none; }
+    #update-button { font: inherit; margin-top: 8px; padding: 6px 14px; cursor: pointer; }
     #login {
       position: fixed; inset: 0; display: grid; place-items: center;
       background: rgba(30, 50, 70, .45); font: 15px/1.6 system-ui, sans-serif; color: #333;
@@ -61,6 +68,12 @@
     달리기: Shift<br>
     시점: 드래그로 회전, 휠로 확대
     <div id="status"></div>
+  </div>
+  <div id="update" role="status" hidden>
+    <b>새 버전이 나왔어요!</b>
+    <div id="update-note"></div>
+    <div>아래 버튼이나 Ctrl+Shift+R(맥은 Cmd+Shift+R)로 새로고침해 주세요.</div>
+    <button id="update-button" type="button">새로고침</button>
   </div>
   <div id="chat" hidden>
     <div id="chat-log"></div>
