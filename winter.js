@@ -144,6 +144,41 @@ export function build(kit) {
       soft(round(1.9, 0.08, 0.5, 0.04), 0xc9443f, 0, 0.62, 0, g, 0.95);
       seatable(g, [-0.5, 0.5], -0.95);
     }
+    // 불에 굽는 마시멜로 꼬치: 통나무 의자 사이에서 불 쪽으로 기울여 꽂았다
+    const tilt = Math.atan2(-1.35, 1.2);
+    const roasting = [0, 1, 2, 3].map((i) => {
+      const g = new THREE.Group();
+      g.position.set(cx, 0, cz);
+      g.rotation.y = Math.PI / 4 + (i * Math.PI) / 2;
+      scene.add(g);
+      soft(cylinder(0.035, 0.045, 1.85, 8), 0x8a5a3b, 0, 0.75, 1.15, g).rotation.x = tilt;
+      const mallow = new THREE.Group();
+      mallow.position.set(0, 1.39, 0.43);
+      mallow.rotation.x = tilt;
+      g.add(mallow);
+      soft(cylinder(0.18, 0.18, 0.3, 16), i % 2 ? 0xffd9e4 : 0xfff6ea, 0, 0, 0, mallow, 0.9);
+      soft(cylinder(0.185, 0.185, 0.1, 16), i % 2 ? 0xe9a97c : 0xd99a55, 0, 0.11, 0, mallow, 0.7); // 노릇하게 익은 끝
+      return mallow;
+    });
+    animations.push((time) => roasting.forEach((mallow, i) => { mallow.rotation.y = time * 0.9 + i; })); // 골고루 굽는 중
+    // 마시멜로 바구니
+    {
+      const g = new THREE.Group();
+      g.position.set(cx + 2.5, 0, cz + 2.5);
+      g.rotation.y = Math.PI / 4;
+      scene.add(g);
+      soft(cylinder(0.12, 0.18, 0.55, 12), 0x6e4428, 0, 0.28, 0, g);
+      soft(cylinder(0.6, 0.6, 0.1, 24), 0xb5773f, 0, 0.6, 0, g);
+      soft(cylinder(0.45, 0.34, 0.28, 20), 0xc98a55, 0, 0.79, 0, g);
+      for (let i = 0; i < 16; i++) {
+        const angle = i * 2.399;
+        const r = 0.34 * Math.sqrt(i / 16);
+        soft(cylinder(0.11, 0.11, 0.16, 12), i % 3 ? 0xfff6ea : 0xffc7d8, Math.sin(angle) * r, 0.96 + (0.34 - r) * 0.5, Math.cos(angle) * r, g, 0.9)
+          .rotation.set(i, 0, i * 2);
+      }
+      sign('마시멜로', 1.1, '#fff3e6', '#8f1f28', 0, 0.38, 0.62, g);
+      solid(cx + 2.5, cz + 2.5, 0.65, '#ffc7d8');
+    }
     // 장작더미와 눈 덮인 나무
     for (let row = 0; row < 3; row++) {
       for (let i = 0; i < 4 - row; i++) soft(cylinder(0.2, 0.2, 1, 10), row % 2 ? 0x8a5a3b : 0x6e4428, cx - 4.9 + i * 0.42 + row * 0.21, 0.22 + row * 0.35, cz - 1.8).rotation.x = Math.PI / 2;

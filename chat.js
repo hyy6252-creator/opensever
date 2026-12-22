@@ -14,6 +14,22 @@ export function startChat({ game, db, dbApi, uid, name }) {
 
   box.hidden = false;
 
+  // 보이는 줄 수는 사람마다 고르고, 다음에 들어와도 그대로다. 지난 말은 위로 스크롤해서 본다
+  const size = document.getElementById('chat-size');
+  const resize = () => {
+    log.style.setProperty('--lines', size.value);
+    log.hidden = size.value === '0';
+    log.scrollTop = log.scrollHeight;
+  };
+  const saved = localStorage.getItem('chatLines');
+  if ([...size.options].some((option) => option.value === saved)) size.value = saved;
+  resize();
+  size.addEventListener('change', () => {
+    localStorage.setItem('chatLines', size.value);
+    resize();
+    size.blur(); // 방향키와 스페이스바가 다시 캐릭터에게 가도록
+  });
+
   function addLine(who, text) {
     const line = document.createElement('div');
     if (who) {
