@@ -24,36 +24,6 @@ const snow = (g, w, d, y, x = 0, z = 0) => part(g, round(w, 0.09, d, 0.045), mat
 
 // 앞(+z)을 화면 쪽으로 두고 만든다
 const MODELS = {
-  clock(g, i) {
-    const post = mat([0x2f5d50, 0x7a3b46, 0x2f4a73][i], 0.45, { metalness: 0.4 });
-    part(g, tube(0.22, 0.28, 0.16), post, 0, 0.08);
-    part(g, tube(0.06, 0.08, 1.6), post, 0, 0.9);
-    part(g, tube(0.42, 0.42, 0.24, 32), post, 0, 2.05).rotation.x = Math.PI / 2;
-    const face = canvasTexture(256, 256, (ctx) => {
-      ctx.fillStyle = '#fff8e8';
-      ctx.fillRect(0, 0, 256, 256);
-      ctx.strokeStyle = '#3a2c20';
-      ctx.lineCap = 'round';
-      for (let i = 0; i < 12; i++) {
-        const a = (i / 12) * TAU;
-        ctx.lineWidth = i % 3 ? 5 : 11;
-        ctx.beginPath();
-        ctx.moveTo(128 + Math.sin(a) * 96, 128 - Math.cos(a) * 96);
-        ctx.lineTo(128 + Math.sin(a) * 114, 128 - Math.cos(a) * 114);
-        ctx.stroke();
-      }
-      for (const [a, len, width] of [[-1.05, 62, 13], [1.05, 90, 8]]) { // 10시 10분
-        ctx.lineWidth = width;
-        ctx.beginPath();
-        ctx.moveTo(128, 128);
-        ctx.lineTo(128 + Math.sin(a) * len, 128 - Math.cos(a) * len);
-        ctx.stroke();
-      }
-    });
-    part(g, new THREE.CircleGeometry(0.34, 32), new THREE.MeshStandardMaterial({ map: face }), 0, 2.05, 0.125);
-    part(g, new THREE.TorusGeometry(0.36, 0.035, 10, 32), mat(0xd9b45a, 0.3, { metalness: 0.7 }), 0, 2.05, 0.125);
-    snow(g, 0.52, 0.28, 2.47);
-  },
   mailbox(g, i) {
     const red = mat([0xd8333f, 0x2f6fd0, 0x3a9a63][i], 0.4);
     part(g, tube(0.07, 0.09, 0.6), mat(0x4a4f5a), 0, 0.3);
@@ -158,9 +128,6 @@ const GROUPS = [
   { key: 'birdhouse', r: 0.25, spots: [[6.9, 21.2, 0], [-20.8, -7, 1], [21, -7.4, 2]],
     empty: ['새가 낮잠을 자요', '새가 갸웃거려요', '빈 둥지예요', '모이를 달라고 쳐다봐요', '새가 엉덩이를 돌렸어요'],
     coin: ['새가 반짝이는 코인을 물어다 줬어요!', '둥지 밑에서 코인이 톡 떨어졌어요!'] },
-  { key: 'clock', r: 0.3, spots: [[-8.8, -5, 0]],
-    empty: ['시계가 조용히 가고 있어요', '바늘에 눈이 앉았어요', '10시 10분에 멈춘 듯 가요', '태엽이 감겨 있어요', '약속한 사람은 아직 안 왔어요'],
-    coin: ['시계 받침에 코인이 놓여 있어요!', '시계 뒤에 숨은 코인을 찾았어요!'] },
 ];
 const CHANCE = 0.6; // 묶음마다 그날 코인이 숨어 있을 확률
 

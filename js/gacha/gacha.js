@@ -81,6 +81,8 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
   if (['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).get('reset') === 'quest') {
     delete saved.found;
     delete saved.daily;
+    delete saved.vault;
+    delete saved.tries;
     saved.worn = Object.fromEntries(Object.entries(saved.worn).filter(([, name]) => name !== '황금 붕어빵'));
     keep();
     history.replaceState(null, '', location.pathname); // 새로고침할 때 또 지우지 않게
@@ -594,6 +596,20 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
       saved.coins += 1;
       keep();
       return true;
+    },
+    // 지하 보물방: 마지막으로 상자를 연 주(없으면 null)
+    vaultWeek: () => saved.vault ?? null,
+    vaultTries: () => (saved.tries?.day === new Date().toLocaleDateString('sv') ? saved.tries.n : 0), // 오늘 시도한 횟수
+    vaultTry() {
+      saved.tries = { day: new Date().toLocaleDateString('sv'), n: this.vaultTries() + 1 };
+      keep();
+    },
+    vaultGrant(week, coins) {
+      saved.vault = week;
+      saved.found ??= [];
+      if (!saved.found.includes('vault')) saved.found.push('vault');
+      saved.coins += coins;
+      keep();
     },
     code: () => encodeWear(saved.worn), // 지금 입은 것
     open(index) {

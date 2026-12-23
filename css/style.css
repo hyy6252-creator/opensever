@@ -84,6 +84,48 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 #quest-close:hover { background: rgb(90 65 40 / .15); }
 #quest-close:focus { outline: none; }
 
+#dial { padding: 0; border: 0; background: transparent; overflow: visible; outline: none; }
+#dial::backdrop { background: radial-gradient(circle, rgb(20 30 55 / .55), rgb(5 8 18 / .88)); }
+#dial[open] { animation: dial-rise .45s ease-out; }
+@keyframes dial-rise { from { opacity: 0; transform: translateY(40px) scale(.94); } }
+#dial-stone {
+  position: relative; width: 300px; box-sizing: border-box; padding: 26px 18px 20px; text-align: center;
+  border: 7px solid #3f4654; border-radius: 120px 120px 22px 22px;
+  background:
+    radial-gradient(circle at 20% 30%, rgb(255 255 255 / .09) 0 2px, transparent 3px) 0 0 / 23px 29px,
+    radial-gradient(circle at 70% 60%, rgb(0 0 0 / .22) 0 2px, transparent 3px) 0 0 / 31px 19px,
+    linear-gradient(170deg, #8d97a8, #59616f 55%, #454c59);
+  box-shadow: inset 0 0 0 3px #a9b4c6, inset 0 0 34px rgb(10 15 25 / .6), 0 20px 50px rgb(0 0 0 / .6);
+}
+#dial-stone::before { /* 문 위에 쌓인 눈 */
+  content: ''; position: absolute; top: -13px; left: 26%; right: 26%; height: 20px; border-radius: 50%; background: #f4f9ff; box-shadow: 0 3px 0 #cddcef;
+}
+#dial-title { margin: 8px 0 16px; color: #ffe2a0; font: 700 22px "Gowun Batang", Batang, serif; text-shadow: 0 2px 0 #2a2f39; }
+#dial-wheels { display: flex; justify-content: center; gap: 8px; padding: 10px 8px; border-radius: 14px; background: #2b303b; box-shadow: inset 0 4px 12px rgb(0 0 0 / .7); }
+#dial .wheel { display: flex; flex-direction: column; gap: 4px; }
+#dial .wheel button { width: 50px; height: 24px; border: 0; background: transparent; color: #c9a45a; font-size: 13px; }
+#dial .drum {
+  display: grid; place-items: center; width: 50px; height: 96px; overflow: hidden; border: 2px solid #7a5b28; border-radius: 10px; cursor: ns-resize;
+  background: linear-gradient(#4a3517, #d9b45a 45%, #e9cb78 55%, #4a3517); font-family: "Gowun Batang", Batang, serif;
+}
+#dial .drum i { color: #2c1e0a; font-style: normal; font-size: 16px; opacity: .45; }
+#dial .drum b { color: #2c1e0a; font-size: 34px; line-height: 1; text-shadow: 0 1px 0 rgb(255 240 200 / .7); }
+#dial .picked .drum { border-color: #bfe9ff; box-shadow: 0 0 12px #8fd4ff; }
+#dial-message { min-height: 18px; margin: 10px 0 8px; color: #ffb4a2; font: 13px "Gowun Batang", Batang, serif; }
+#dial-open {
+  width: 100%; padding: 13px; border: 3px solid #4d331a; border-radius: 12px; color: #fff1d0; font: 700 17px "Gowun Batang", Batang, serif;
+  background: repeating-linear-gradient(90deg, #8a5a30 0 38px, #7a4d28 38px 40px); box-shadow: 0 5px 0 #3a2412;
+}
+#dial-left { margin: 14px 0 0; color: #dbe4f3; font: 12px var(--font); opacity: .8; }
+#dial-open:disabled { filter: grayscale(1) brightness(.7); cursor: default; }
+#dial-open:active { translate: 0 4px; box-shadow: 0 1px 0 #3a2412; }
+#dial-close { position: absolute; top: 26px; right: 18px; border: 0; background: transparent; color: #dbe4f3; font: 15px var(--font); }
+#dial-close:focus { outline: none; }
+#vault-hud { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); }
+#vault-hud[hidden] { display: none; }
+#vault-hud button { padding: 11px 20px; border: 0; border-radius: 999px; background: rgb(255 255 255 / .9); color: #24324f; font: 700 14px var(--font); white-space: nowrap; }
+body.in-vault [aria-label="미니맵"] { display: none; }
+
 #toast {
   position: fixed; z-index: 2; left: 50%; top: 40%; transform: translateX(-50%); padding: 12px 24px; white-space: nowrap;
   background: rgb(40 30 25 / .85); color: #fff; border-radius: 999px; font: 700 15px var(--font); pointer-events: none;

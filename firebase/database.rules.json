@@ -19,7 +19,14 @@
       ".read": "auth != null",
       "$key": {
         ".write": "auth != null && !data.exists()",
-        ".validate": "$key.matches(/^(aurora|nose|heart|recipe)$/) && newData.val() === true"
+        ".validate": "$key.matches(/^(aurora|nose|heart|recipe|vault)$/) && newData.val() === true"
+      }
+    },
+    "vault": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid && !data.exists()",
+        ".validate": "newData.val() === now"
       }
     },
     "looks": {

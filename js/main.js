@@ -14,6 +14,7 @@ import { buildPlaza, PLAZA_HALF, SEAT_HEIGHT, palette, notes } from './world/pla
 import { createSecrets } from './world/secrets.js';
 import { createQuestBoard } from './world/questboard.js';
 import { createDaily } from './world/daily.js';
+import { createVault } from './world/vault.js';
 import { OPTIONS, NO_TOP, NO_BOTTOM, pack, packExtra, unpack, loadLook } from './avatar/avatar.js';
 import { setupAvatarEditor } from './avatar/avatar-editor.js';
 import { TORSO, outline, buildClothes, garment, surface } from './avatar/clothes.js';
@@ -733,6 +734,7 @@ function pick(e) {
     camera,
   );
   const hit = raycaster.intersectObject(ground)[0];
+  if (vault.active) return { hit };
   const touched = paused ? undefined : raycaster.intersectObjects(seatObjects)[0];
   // 가구를 눌렀거나 자리 바로 근처를 눌렀으면 앉는다
   let spots = [];
@@ -787,7 +789,7 @@ setupAvatarEditor({
 });
 // 화면의 그 지점에 있는 뽑기 기계
 function machineAt(e) {
-  if (paused) return null;
+  if (paused || vault.active) return null;
   pick(e);
   return raycaster.intersectObjects(clickables)[0]?.object ?? null;
 }
@@ -799,6 +801,7 @@ renderer.domElement.addEventListener('pointermove', (e) => {
 function overSomething(e) {
   if (machineAt(e)) return true;
   const { spot, hit } = pick(e);
+  if (vault.active) return false;
   return Boolean(spot) || Boolean(hit && (noteAt(hit.point) || secrets.nearCarrot(hit.point.x, hit.point.z)));
 }
 
@@ -825,6 +828,16 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   if (machine?.userData.daily) { // 광장의 소품: 앞까지 가서 살펴본다
     const { daily: key, x, z } = machine.userData;
     useAt(x, z, () => daily.use(key));
+    return;
+  }
+  if (machine?.userData.clock !== undefined) { // 광장의 시계
+    const { clock: index, x, z } = machine.userData;
+    useAt(x, z, () => vault.readClock(index));
+    return;
+  }
+  if (machine?.userData.dig) { // 눈이 벗겨진 자리
+    const { x, z } = machine.userData;
+    useAt(x, z, vault.inspect);
     return;
   }
   if (machine) {
@@ -861,6 +874,7 @@ document.getElementById('note-close').addEventListener('click', (e) => {
 });
 
 function blocked(x, z) {
+  if (vault?.active) return vault.blocked(x, z); // 보물방 안에서는 방의 벽만 따진다
   const limit = HALF - PLAYER_RADIUS;
   if (Math.abs(x) > limit || Math.abs(z) > limit) return true;
   if (circles.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + PLAYER_RADIUS)) return true;
@@ -869,7 +883,7 @@ function blocked(x, z) {
 }
 
 // 다른 사람, 펭귄과의 충돌. 이미 겹쳐 있으면 멀어지는 쪽으로는 움직일 수 있다
-const solids = () => [...[...remotes.values()].map((remote) => remote.root.position), ...movers];
+const solids = () => vault.active ? [] : [...[...remotes.values()].map((remote) => remote.root.position), ...movers];
 function bumps(x, z) {
   return solids().some((p) => {
     const next = Math.hypot(x - p.x, z - p.z);
@@ -938,6 +952,10 @@ function update(dt) {
 
   if (move.lengthSq() > 0 && me.sitting) setSitting(false);
 
+  const rub = vault.dig(dt, f || s ? move : null); // 제자리에서 점점 빠르게 비빈다
+  if (rub) move.set(0, 0, 0);
+  if (document.querySelector('#dial[open]')) keys.clear();
+
   const before = player.position.clone();
   if (move.lengthSq() > 0) {
     // 축별로 검사해서 벽을 따라 미끄러지게 한다
@@ -955,7 +973,7 @@ function update(dt) {
   if (!moving && move.lengthSq() > 0) target = null; // 막혔으면 멈춘다
   marker.visible = target !== null;
 
-  animate(me, moving, dt, speed);
+  animate(me, moving || rub > 0, dt, rub || speed);
 
   if (moving && (f || s)) following = true; // 방향키로 걸을 때는 캐릭터를 놓치지 않게
   followButton.hidden = following;
@@ -1016,6 +1034,33 @@ const daily = createDaily({
   collect: (key) => gacha.daily(key), toast: (text, ms) => gacha.toast(text, ms),
 });
 
+// 멈춘 시계와 지하 보물방
+let claimVault = null; // 로그인하면 net.js 가 서버의 발견 순서를 이어 준다
+const vault = createVault({
+  village: scene, circles, clickables, me, toast: (text, ms) => gacha.toast(text, ms),
+  visited: () => gacha.vaultWeek(),
+  tries: () => gacha.vaultTries(),
+  spendTry: () => gacha.vaultTry(),
+  async grant(week, first, rankReward, revisit) {
+    if (!claimVault) throw new Error('로그인 전');
+    const rank = first ? await claimVault() : 0; // 0 이면 다른 브라우저에서 이미 순위 보상을 받았다
+    const coins = rank ? rankReward[Math.min(rank, rankReward.length) - 1] : revisit;
+    gacha.vaultGrant(week, coins);
+    return { rank, coins };
+  },
+  warp(x, z) { // 순간 이동: 화면도 같이 옮긴다
+    if (me.sitting) setSitting(false);
+    target = null;
+    path = [];
+    pendingSeat = pendingUse = null;
+    teleport(x, z);
+    const shift = new THREE.Vector3(x, 1.2, z).sub(controls.target);
+    camera.position.add(shift);
+    controls.target.add(shift);
+    following = true;
+  },
+});
+
 const drawMinimap = createMinimap({ half: HALF, plaza: PLAZA_HALF, circles, rects });
 const clock = new THREE.Clock();
 mergeStatic(scene);
@@ -1024,7 +1069,7 @@ const secrets = createSecrets({ scene, me, remotes, blocked, reward: gacha.rewar
 
 // 걷거나 화면이 움직일 때는 매 프레임, 가만히 있을 때는 초당 30번만 그려 전력을 아낀다
 const IDLE_FRAME_MS = 1000 / 30;
-const moving = () => renderer.domElement.classList.contains('dragging')
+const moving = () => vault.active || renderer.domElement.classList.contains('dragging')
   || target !== null || keys.size > 0 || me.air > 0 || zoomGoal !== null
   || (following && Math.hypot(controls.target.x - player.position.x, controls.target.z - player.position.z) > 0.05)
   || [...remotes.values()].some((r) => r.air > 0 || r.root.position.distanceTo(r.goal) > 0.05);
@@ -1046,7 +1091,8 @@ renderer.setAnimationLoop((now) => {
     noteClosed = false;
     noteCard.classList.toggle('board', Boolean(byNote.board));
   }
-  noteCard.hidden = !byNote || noteClosed;
+  noteCard.hidden = !byNote || noteClosed || vault.active;
+  vault.update(clock.elapsedTime);
   animatePlaza(clock.elapsedTime);
   // 뽑기 아이템의 움직임은 두 화면에 한 번, 가까운 캐릭터만. 화면을 축소하면 이펙트와 움직임을 끈다
   const far = controls.getDistance() > FAR_VIEW;
@@ -1057,10 +1103,10 @@ renderer.setAnimationLoop((now) => {
   const auroraUp = byTheFire([me, ...remotes.values()]);
   aurora(dt, auroraUp);
   if (auroraUp && !paused && gacha.reward('aurora', 5)) gacha.toast('✨ 오로라를 발견했어요! · 첫 발견 코인 +5', 3200);
-  secrets.update(clock.elapsedTime);
+  if (!vault.active) secrets.update(clock.elapsedTime);
   questBoard.update();
   daily.update(clock.elapsedTime);
-  renderer.render(scene, camera);
+  renderer.render(vault.inside ? vault.scene : scene, camera);
   if (frame++ % 4 === 0) { // 미니맵은 가끔만 그려도 된다
     drawMinimap({
       angle: controls.getAzimuthalAngle(),
@@ -1080,6 +1126,7 @@ startNet({
   connectAccount,
   setUser: gacha.setUser,
   setQuests: questBoard.setShared,
+  connectVault: (claim) => { claimVault = claim; },
   connectQuests: questBoard.connect,
   // 내 머리 위에도 닉네임을 보여준다
   setName: (name) => {
@@ -1087,8 +1134,8 @@ startNet({
     me.root.add(me.tag);
   },
   getState: () => ({
-    x: player.position.x,
-    z: player.position.z,
+    x: vault.outside?.x ?? player.position.x,
+    z: vault.outside?.z ?? player.position.z,
     r: player.rotation.y,
     color: pack(myLook, jumpCount, me.sitting), // 아바타, 점프 횟수, 앉기
     extra: packExtra(shownLook()) + gacha.code()[1] * WEAR_UNIT, // 얼굴, 아우터, 신발, 소품 + 뽑기 표정·수염·피부

@@ -97,6 +97,23 @@ export async function startNet(game) {
 
     startChat({ game, db, dbApi, uid, name });
 
+    // 보물방을 처음 연 순서. 이미 적혀 있으면 0. 로컬에서 시험한 것은 올리지 않는다
+    game.connectVault(async () => {
+      const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+      const ref = dbApi.ref(db, 'vault');
+      try {
+        const before = (await dbApi.get(ref)).val() || {};
+        if (before[uid]) return 0;
+        if (local) return Object.keys(before).length + 1;
+        await dbApi.set(dbApi.ref(db, `vault/${uid}`), dbApi.serverTimestamp());
+        const all = (await dbApi.get(ref)).val();
+        return Object.values(all).sort((a, b) => a - b).indexOf(all[uid]) + 1;
+      } catch (e) {
+        if (local) return 1; // 규칙을 게시하기 전에도 시험할 수 있게
+        throw e;
+      }
+    });
+
     // 해금한 비밀은 모두가 함께 본다. 로컬에서 시험한 것은 서버에 올리지 않는다
     const questWarn = (e) => console.warn('비밀 해금 공유 실패. 데이터베이스 규칙을 게시해 주세요.', e);
     dbApi.onValue(dbApi.ref(db, 'quests'), (snapshot) => game.setQuests(Object.keys(snapshot.val() || {})), questWarn);

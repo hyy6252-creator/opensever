@@ -12,7 +12,7 @@ const QUESTS = [
   { key: 'nose' },
   { key: 'heart' },
   { key: 'recipe' },
-  {}, // 준비중
+  { key: 'vault' },
   {},
 ];
 
@@ -83,6 +83,17 @@ const ICONS = {
       ctx.stroke();
     }
     path(ctx, c('#fff3b0'), () => ctx.ellipse(-22, -22, 17, 7, -0.3, 0, 7));
+  },
+  vault(ctx, c) { // 열쇠
+    ctx.rotate(-0.7);
+    ctx.strokeStyle = c('#f3b32b');
+    ctx.lineWidth = 17;
+    ctx.beginPath();
+    ctx.arc(0, -34, 25, 0, 7);
+    ctx.stroke();
+    path(ctx, c('#f3b32b'), () => ctx.rect(-9, -12, 18, 74));
+    path(ctx, c('#f3b32b'), () => ctx.rect(8, 32, 22, 12));
+    path(ctx, c('#f3b32b'), () => ctx.rect(8, 50, 16, 12));
   },
   soon(ctx) {
     ctx.fillStyle = '#8f877e';

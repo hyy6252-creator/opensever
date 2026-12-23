@@ -102,6 +102,17 @@
     <button id="note-close" type="button" aria-label="쪽지 닫기">✕</button>
     <span id="note-text"></span>
   </div>
+  <dialog id="dial" aria-label="돌 자물쇠">
+    <div id="dial-stone">
+      <button id="dial-close" type="button" aria-label="닫기">✕</button>
+      <p id="dial-title">눈 밑의 돌문</p>
+      <div id="dial-wheels"></div>
+      <p id="dial-message" role="status"></p>
+      <button id="dial-open" type="button">문을 민다</button>
+      <p id="dial-left"></p>
+    </div>
+  </dialog>
+  <div id="vault-hud" hidden><button id="vault-leave" type="button">⬆ 마을로 올라가기</button></div>
   <dialog id="quest" aria-label="마을의 비밀">
     <canvas id="quest-canvas"></canvas>
     <button id="quest-close" type="button" aria-label="닫기">✕</button>
