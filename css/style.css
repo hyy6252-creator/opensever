@@ -203,10 +203,12 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 #avatar-tabs svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 #avatar #avatar-tabs button { display: grid; justify-items: center; gap: 2px; min-width: 0; padding: 6px 0; font-size: 11px; white-space: nowrap; letter-spacing: -.04em; background: transparent; border: 0; border-radius: 12px; color: var(--soft-ink); font-weight: 700; }
 #avatar #avatar-tabs button[aria-pressed="true"] { background: var(--pine); color: #fff; box-shadow: none; }
-#avatar #avatar-tabs button[hidden] { display: none; }
 #avatar .tiles button.closet { border: 2px solid var(--grade); word-break: keep-all; }
 #avatar .tiles button.closet[aria-pressed="true"] { border-color: var(--pine); box-shadow: 0 0 0 2px var(--pine); background: #e6f4ec; }
-.closet-empty { margin: 40px 8px; text-align: center; color: var(--soft-ink); }
+#avatar .dyes { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 6px; }
+#avatar .dyes button.closet { display: grid; justify-items: center; gap: 4px; padding: 6px 2px; font-size: 11px; line-height: 1.25; word-break: keep-all; border: 2px solid var(--grade); background: var(--cream); }
+#avatar .dyes i { width: 36px; height: 36px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); }
+#avatar .dyes button.closet[aria-pressed="true"] { border-color: var(--pine); box-shadow: 0 0 0 2px var(--pine); background: #e6f4ec; }
 #avatar-options { flex: 1; overflow-y: auto; padding: 4px; scrollbar-width: thin; }
 #avatar-options h3 { margin: 6px 0 8px; font-size: 14px; }
 #avatar-options h4 { margin: 12px 0 6px; font-size: 13px; font-weight: 600; color: var(--soft-ink); }

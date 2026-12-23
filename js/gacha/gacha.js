@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { wear, encodeWear } from './cosmetics.js';
+import { wear, encodeWear, slotOf, SLOTS } from './cosmetics.js';
 
 // 뽑기: 아직 준비 중이라 주인에게만 창이 열린다. 코인과 뽑은 목록은 시험용으로 이 브라우저에만 남는다
 
@@ -53,7 +53,8 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
   saved.worn ??= {}; // 분류 번호: 입은 아이템 이름
   const renamed = (name) => RENAMED[name] ?? name;
   saved.owned = saved.owned.map(renamed);
-  for (const slot in saved.worn) saved.worn[slot] = renamed(saved.worn[slot]);
+  // 분류별로 저장하던 것을 칸별로 옮긴다
+  saved.worn = Object.fromEntries(Object.values(saved.worn).map(renamed).map((name) => [slotOf(name), name]));
   const keep = () => localStorage.setItem(KEY, JSON.stringify(saved));
 
   const dialog = $('gacha');
@@ -248,15 +249,16 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
   }
 
   // 가진 것은 누르면 입고, 입은 것을 다시 누르면 벗는다
-  function equip(index, name) {
-    if (saved.worn[index] === name) delete saved.worn[index];
-    else saved.worn[index] = name;
+  function equip(name) {
+    const slot = slotOf(name);
+    if (saved.worn[slot] === name) delete saved.worn[slot];
+    else saved.worn[slot] = name;
     keep();
     onWear();
     render();
     refreshPrize();
   }
-  const wearing = (name) => Object.values(saved.worn).includes(name);
+  const wearing = (name) => saved.worn[slotOf(name)] === name;
 
   // 결과 창의 입기 버튼 글자를 맞춘다
   function refreshPrize() {
@@ -272,7 +274,7 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
   // 캡슐이 열린 뒤 무엇이 나왔는지 보여 준다
   function reveal() {
     play.shown = true;
-    const { results, grade, index } = play;
+    const { results, grade } = play;
     const card = $('gacha-prize');
     card.style.setProperty('--grade', GRADES[grade].color);
     const done = element('button', 'gacha-done', '확인');
@@ -286,7 +288,7 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
       const button = element('button', 'gacha-equip');
       button.type = 'button';
       button.dataset.wear = name;
-      button.addEventListener('click', () => equip(index, name));
+      button.addEventListener('click', () => equip(name));
       const buttons = element('div', 'gacha-actions');
       buttons.append(button, done);
       card.replaceChildren(gradeBadge(grade), view, element('b', '', name), element('span', 'gacha-note', '새로 획득!'), buttons);
@@ -302,7 +304,7 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
         image.src = picture(result.name);
         image.alt = '';
         tile.append(image, element('span', '', result.name));
-        tile.addEventListener('click', () => equip(index, result.name));
+        tile.addEventListener('click', () => equip(result.name));
         tiles.append(tile);
       }
       card.replaceChildren(element('b', '', `${results.length}개 획득`), element('span', 'gacha-note', '누르면 바로 입어요'), tiles, done);
@@ -343,7 +345,7 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
           card.type = 'button';
           card.setAttribute('aria-disabled', !owned);
           card.setAttribute('aria-pressed', wearing(name));
-          if (owned) card.addEventListener('click', () => equip(category, name));
+          if (owned) card.addEventListener('click', () => equip(name));
           card.style.setProperty('--grade', grade.color);
           let image;
           if (g >= 2) { // 에픽·전설은 어두운 바탕에서 움직인다
@@ -410,7 +412,7 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
     keep(); // 창을 닫아도 결과는 남는다
     reset();
     const grade = Math.max(...results.map((r) => r.grade)); // 가장 좋은 등급이 캡슐 색이 된다
-    play = { start: performance.now(), results, grade, index: category, shown: false };
+    play = { start: performance.now(), results, grade, shown: false };
     studio.machine.bottom.material.color.set(GRADES[grade].color);
     render();
   }
@@ -433,10 +435,12 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
   // 아바타 창에서 가진 아이템을 고를 수 있게 한다
   const closet = {
     allowed: () => local || OWNERS.includes(uid),
-    groups: () => CATEGORIES.map(({ name, items }, index) => ({
-      name, index,
-      items: items.flatMap((pool, grade) => pool.filter((n) => saved.owned.includes(n)).map((n) => ({ name: n, grade }))).reverse(),
-    })),
+    // 그 칸에 넣을 수 있는, 가진 아이템
+    owned(slot) {
+      if (!closet.allowed()) return [];
+      const grade = (name) => CATEGORIES.flatMap(({ items }) => items.map((pool, g) => (pool.includes(name) ? g : -1))).find((g) => g >= 0);
+      return SLOTS[slot].filter((name) => saved.owned.includes(name)).map((name) => ({ name, grade: grade(name) }));
+    },
     worn: () => ({ ...saved.worn }),
     wear(worn) {
       saved.worn = { ...worn };

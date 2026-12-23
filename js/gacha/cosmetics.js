@@ -1,5 +1,6 @@
 // 뽑기 아이템의 모양. 기본 아바타 위에 색을 바꾸고 장식을 덧붙인다 (창의 미리보기용, 나중에 착용에도 쓴다)
 import * as THREE from 'three';
+import { OPTIONS } from '../avatar/avatar.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const TAU = Math.PI * 2;
@@ -139,6 +140,12 @@ function toolbox(character, look, surface) {
   const paint = (kind, color) => {
     for (const m of character.parts[kind] ?? []) m.material = typeof color === 'number' ? mat(color) : color;
   };
+  const locks = [];
+  const lock = (geometry, x, y, z) => {
+    const m = put(character.head, geometry, OPTIONS.hairColor.values[look.hairColor], x, y, z);
+    locks.push(m);
+    return m;
+  };
   // 머리카락을 위아래로 물들인다. stops 는 아래에서 위로
   const dye = (stops, more = {}) => {
     const material = mat(0xffffff, { vertexColors: true, roughness: 0.55, ...more });
@@ -166,6 +173,12 @@ function toolbox(character, look, surface) {
       swapped.push([piece, piece.geometry, piece.material]);
       piece.geometry = geometry;
       piece.material = material;
+    }
+    // 덧붙인 머리 뭉치도 같은 높이의 색으로 물들인다
+    for (const m of locks) {
+      const t = THREE.MathUtils.clamp((m.position.y - 1.84 - low) / (high - low), 0, 0.999) * (colors.length - 1);
+      const color = colors[Math.floor(t)].clone().lerp(colors[Math.floor(t) + 1] ?? colors.at(-1), t % 1);
+      m.material = mat(color.getHex(), { roughness: 0.55 });
     }
   };
   const sprite = (parent, map, color, size, opacity) => {
@@ -288,13 +301,13 @@ function toolbox(character, look, surface) {
       piece.geometry = geometry;
       piece.material = material;
     }
-    added.length = swapped.length = ticks.length = 0;
+    added.length = swapped.length = ticks.length = locks.length = 0;
   };
   const front = (y) => surface(look, y) + 0.015;
   return {
     bare: look.hat === 3, // 모자를 안 썼는지
     head: character.head, body: character.body, arms: character.arms, legs: character.legs, figure: character.figure,
-    put, group, snowflake, swarm, paint, dye, flow, halo, sparkles, circle, front, clear, pack, tick: (fn) => ticks.push(fn), run: (time) => ticks.forEach((fn) => fn(time)),
+    put, lock, group, snowflake, swarm, paint, dye, flow, halo, sparkles, circle, front, clear, pack, tick: (fn) => ticks.push(fn), run: (time) => ticks.forEach((fn) => fn(time)),
   };
 }
 
@@ -318,25 +331,25 @@ const noHat = { hat: 3 };
 export const COSMETICS = {
   // ───── 헤어 ─────
   '반묶음': { view: { ...HAIR, turn: 2.4 }, set: { ...noHat, hair: 1 }, add: (d) => {
-    d.put(d.head, ball(0.17), 0x6b4a32, 0, 2.15, -0.36).scale.y = 0.85;
+    d.lock(ball(0.17), 0, 2.15, -0.36).scale.y = 0.85;
     for (const s of [-1, 1]) d.put(d.head, new THREE.ConeGeometry(0.075, 0.17, 12), 0xef5777, s * 0.1, 2.08, -0.5).rotation.z = s * Math.PI / 2;
     d.put(d.head, ball(0.05), 0xef5777, 0, 2.08, -0.52);
   } },
   '투톤 염색': { view: HAIR, set: {}, add: (d) => d.dye([0xff8fb8, 0xff8fb8, 0x3b2b25, 0x3b2b25]) },
-  '곱슬머리': { view: HAIR, set: { ...noHat, hair: 7, hairColor: 2 }, add: (d) => {
+  '곱슬머리': { view: HAIR, set: { ...noHat, hair: 7 }, add: (d) => {
     for (let i = 0; i < 46; i++) {
       const a = i * 2.399;
       const h = 1 - (i / 46) * 0.95;
       const r = Math.sqrt(1 - h * h) * 0.46;
       const z = Math.cos(a) * r;
       if (z > 0.22 && h < 0.62) continue;
-      d.put(d.head, ball(0.095), 0xc08a4a, Math.sin(a) * r, 1.86 + h * 0.44, z - 0.02);
+      d.lock(ball(0.095), Math.sin(a) * r, 1.86 + h * 0.44, z - 0.02);
     }
   } },
-  '땋은 왕관머리': { view: HAIR, set: { ...noHat, hair: 1, hairColor: 3 }, add: (d) => {
+  '땋은 왕관머리': { view: HAIR, set: { ...noHat, hair: 1 }, add: (d) => {
     for (let i = 0; i < 30; i++) {
       const a = (i / 30) * TAU;
-      d.put(d.head, ball(0.072), i % 2 ? 0xf2d27a : 0xd9b35c, Math.sin(a) * 0.37, 2.17 + (i % 2) * 0.03 - Math.cos(a) * 0.04, Math.cos(a) * 0.37).scale.y = 0.8;
+      d.lock(ball(0.072), Math.sin(a) * 0.37, 2.17 + (i % 2) * 0.03 - Math.cos(a) * 0.04, Math.cos(a) * 0.37).scale.y = 0.8;
     }
     for (const a of [0.6, 1, 1.4]) d.put(d.head, ball(0.045), 0xffffff, Math.sin(a) * 0.42, 2.2, Math.cos(a) * 0.42);
   } },
@@ -357,7 +370,7 @@ export const COSMETICS = {
       d.put(d.body, box(0.02, 0.5, 0.012), 0x1f4d3a, Math.sin(a) * 0.262, 1.1, Math.cos(a) * 0.21).rotation.y = a;
     }
   } },
-  '털부츠': { view: { turn: 0.7, height: 0.35, distance: 2.6 }, set: { shoes: 2, shoeColor: 2, bottom: 2 }, add: (d) => {
+  '털부츠': { view: { turn: 0.7, height: 0.35, distance: 2.6 }, set: { shoes: 2, shoeColor: 2 }, add: (d) => {
     for (const leg of d.legs) {
       const fur = d.put(leg, ring(0.098, 0.05), 0xfff6e6, 0, -0.45, 0);
       fur.rotation.x = Math.PI / 2;
@@ -639,7 +652,7 @@ Object.assign(COSMETICS, {
     }
     d.tick((t) => tails.forEach((g, i) => { g.rotation.set(Math.sin(t + i) * 0.03, Math.sin(t * 1.2 + i * 0.6) * 0.06, 0); }));
   } },
-  '펭귄 친구': { view: { turn: 0.3, height: 1.05, distance: 4.8 }, set: noHat, add: (d) => {
+  '펭귄 친구': { view: { turn: 0.3, height: 1.05, distance: 4.8 }, set: {}, add: (d) => {
     // 왕관을 쓰고 풍선을 든 꼬마 펭귄
     const pal = d.group(d.figure, 0.66, 0, 0.25);
     d.put(pal, ball(0.24), 0x27313f, 0, 0.33, 0).scale.y = 1.25;
@@ -991,23 +1004,41 @@ export function wear({ character, look, name, applyLook, surface }) {
   return { view: item.view, run: tools.run, clear: tools.clear };
 }
 
-// 입은 것을 숫자 하나로 주고받는다. 번호가 바뀌면 안 되므로 새 아이템은 각 줄 뒤에만 덧붙인다 (줄마다 63개까지)
-const WEARABLES = [
-  ['반묶음', '투톤 염색', '곱슬머리', '땋은 왕관머리', '파스텔빛 머리', '은하수빛 머리', '눈꽃빛 머리', '오로라빛 머리', '하늘 브릿지', '머리핀 단발', '리본 포니테일', '방울 양갈래', '벚꽃 머리', '민트빛 머리'],
-  ['눈꽃 니트', '체크 코트', '털부츠', '산타 옷', '루돌프 잠옷', '케이프', '눈의 여왕 드레스', '얼음 기사 옷', '밤하늘 로브', '초록 목티', '줄무늬 티', '멜빵바지', '노란 우비', '세일러 옷', '곰돌이 잠옷'],
-  ['귀마개', '털모자', '벙어리장갑', '루돌프 머리띠', '눈꽃 목도리', '선물 가방', '별빛 왕관', '여우 꼬리', '펭귄 친구', '오로라 날개', '빛나는 후광', '하트 안경', '빨간 리본', '고양이 머리띠', '크로스백', '꼬마 산타모자', '곰인형'],
-  ['입김', '눈 발자국', '따라다니는 눈송이', '하트', '별가루 발자국', '눈보라', '얼음꽃 걸음', '음표', '비눗방울', '반짝반짝', '낙엽', '나비', '색종이'],
-];
-export const encodeWear = (worn) => WEARABLES.reduce((code, names, i) => code + (names.indexOf(worn[i]) + 1) * 64 ** i, 0);
-const decodeWear = (code) => WEARABLES.map((names, i) => names[(Math.floor(code / 64 ** i) % 64) - 1]);
+// 아바타 창의 칸마다 하나씩 입는다. 입은 것은 숫자 하나로 주고받으니
+// 칸의 순서는 바꾸지 말고 새 아이템은 각 줄 뒤에만 덧붙인다 (줄마다 23개까지)
+export const SLOTS = {
+  hairStyle: ['반묶음', '곱슬머리', '땋은 왕관머리', '머리핀 단발', '리본 포니테일', '방울 양갈래'],
+  hairColor: ['투톤 염색', '파스텔빛 머리', '은하수빛 머리', '눈꽃빛 머리', '오로라빛 머리', '하늘 브릿지', '벚꽃 머리', '민트빛 머리'],
+  top: ['눈꽃 니트', '산타 옷', '루돌프 잠옷', '눈의 여왕 드레스', '얼음 기사 옷', '밤하늘 로브', '초록 목티', '줄무늬 티', '노란 우비', '세일러 옷', '곰돌이 잠옷'],
+  outer: ['체크 코트', '케이프'],
+  bottom: ['멜빵바지'],
+  shoes: ['털부츠'],
+  hat: ['귀마개', '털모자', '루돌프 머리띠', '별빛 왕관', '빨간 리본', '고양이 머리띠', '꼬마 산타모자'],
+  glasses: ['하트 안경'],
+  neck: ['눈꽃 목도리'],
+  deco: ['벙어리장갑', '선물 가방', '여우 꼬리', '펭귄 친구', '오로라 날개', '빛나는 후광', '크로스백', '곰인형'],
+  effect: ['입김', '눈 발자국', '따라다니는 눈송이', '하트', '별가루 발자국', '눈보라', '얼음꽃 걸음', '음표', '비눗방울', '반짝반짝', '낙엽', '나비', '색종이'],
+};
+// 머리색 칸에 보여줄 색 (위에서 아래로)
+export const DYES = {
+  '투톤 염색': ['#3b2b25', '#ff8fb8'], '파스텔빛 머리': ['#ffd9ec', '#c9b6ff', '#ffb8dc', '#9ff0d8'], '은하수빛 머리': ['#3b2a86', '#6a4bff', '#ff7ad9'],
+  '눈꽃빛 머리': ['#ffffff', '#dcd4ff', '#bcd8ff'], '오로라빛 머리': ['#ff8fe0', '#3dffa0', '#2fd8ff', '#8a5cff'], '하늘 브릿지': ['#5cc8ff', '#4a3428'],
+  '벚꽃 머리': ['#8a5a62', '#ff9fc0', '#ffd1e1'], '민트빛 머리': ['#d8fff5', '#7ee0cf', '#3b8f86'],
+};
+const NAMES = Object.keys(SLOTS);
+export const slotOf = (name) => NAMES.find((slot) => SLOTS[slot].includes(name));
+const BASE = 24;
+export const encodeWear = (worn) => NAMES.reduce((code, slot, i) => code + (SLOTS[slot].indexOf(worn[slot]) + 1) * BASE ** i, 0);
+const decodeWear = (code) => Object.fromEntries(NAMES.map((slot, i) => [slot, SLOTS[slot][(Math.floor(code / BASE ** i) % BASE) - 1]]));
+// 겹치면 뒤에 입는 것이 이긴다: 겉옷이 옷 위, 염색은 머리 모양이 정해진 뒤
+const ORDER = ['shoes', 'bottom', 'hairStyle', 'hairColor', 'top', 'outer', 'neck', 'glasses', 'hat', 'deco', 'effect'];
 
 // 마을의 캐릭터에게 입은 것을 모두 입힌다. code 가 0 이면 원래 아바타로 돌아온다
 export function dress({ character, look, code, applyLook, surface }) {
   character.costume?.clear();
   character.costume = null;
-  const [hair, cloth, accessory, effect] = decodeWear(code || 0);
-  // 옷이 먼저, 머리가 나중이라 머리 아이템의 '모자 없음'이 이긴다
-  const items = [cloth, hair, accessory, effect].filter(Boolean).map((name) => COSMETICS[name]);
+  const worn = decodeWear(code || 0);
+  const items = ORDER.map((slot) => worn[slot]).filter(Boolean).map((name) => COSMETICS[name]);
   const shown = Object.assign({ ...look }, ...items.map((item) => item.set));
   applyLook(character, shown);
   if (!items.length) return;
