@@ -57,7 +57,7 @@ export function paintFloor(ctx, px, unit, radius) {
 }
 
 export function build(kit) {
-  const { scene, mesh, soft, glow, place, seatable, round, box, cylinder, sphere, circles, movers, label, bench, lamp, radius } = kit;
+  const { scene, mesh, soft, glow, place, seatable, round, box, cylinder, sphere, circles, movers, label, bench, lamp, radius, clickable } = kit;
   const animations = [buildTree(kit)];
   const sprite = (material, size, x, y, z) => {
     const s = new THREE.Sprite(material);
@@ -402,6 +402,32 @@ export function build(kit) {
       for (const dx of [-1, 1]) soft(round(0.14, 0.5, 0.45), 0x6e4428, dx, 0.26, 0, g);
       seatable(g, [-0.6, 0.6], -0.85);
     }
+    // 뽑기 기계 4대: 헤어, 옷, 장식, 이펙트
+    [['헤어', 0xe8688a], ['옷', 0x3d8bd9], ['장식', 0x2f8f52], ['이펙트', 0x8d4fd6]].forEach(([title, color], i) => {
+      const x = cx - 2 + i * 1.35;
+      const z = cz - 5;
+      const g = place(x, z, 0);
+      soft(round(1, 1, 0.8, 0.12), color, 0, 0.55, 0, g, 0.45);
+      soft(round(1.12, 0.14, 0.92, 0.05), 0xfff3e6, 0, 1.1, 0, g, 0.5);
+      // 캡슐이 든 둥근 유리통
+      for (let k = 0; k < 14; k++) {
+        const angle = k * 2.399;
+        const r = 0.3 * Math.sqrt((k + 0.5) / 14);
+        soft(sphere(0.13), [0xffd54f, 0xff6b6b, 0x8fd3ff, 0xffffff][k % 4], Math.sin(angle) * r, 1.3 + (k % 3) * 0.09, Math.cos(angle) * r, g, 0.35);
+      }
+      const dome = new THREE.Mesh(sphere(0.48), new THREE.MeshStandardMaterial({ color: 0xdff3ff, roughness: 0.05, transparent: true, opacity: 0.28, depthWrite: false }));
+      dome.position.y = 1.52;
+      g.add(dome);
+      soft(cylinder(0.18, 0.24, 0.14, 20), color, 0, 2.02, 0, g, 0.45);
+      soft(sphere(0.13), 0xffffff, 0, 2.14, 0, g, 0.95);
+      soft(cylinder(0.14, 0.14, 0.08, 20), 0xd7dbe0, -0.2, 0.62, 0.42, g, 0.2).rotation.x = Math.PI / 2;
+      soft(box(0.24, 0.06, 0.1), 0xd7dbe0, -0.2, 0.62, 0.48, g, 0.2);
+      soft(round(0.32, 0.24, 0.06, 0.03), 0x2b2f36, 0.24, 0.42, 0.4, g, 0.6);
+      sign(title, 0.85, '#fff3e6', '#4a3b32', 0, 0.9, 0.42, g);
+      solid(x, z, 0.6, '#e8688a');
+      clickable(g, { gacha: i });
+    });
+    label('뽑기', cx, 3.2, cz - 5);
     pine(cx - 2.6, cz + 5, 1.1);
     pine(cx + 3.2, cz + 4.4, 1.3);
   }

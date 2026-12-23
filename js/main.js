@@ -1,18 +1,20 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { startNet } from './net.js';
-import { mergeStatic } from './optimize.js';
+import { startNet } from './online/net.js';
+import { mergeStatic } from './world/optimize.js';
 const HOLD = -1.05; // 간식을 든 팔의 각도
-import { watchUpdates } from './update.js';
-import { createMinimap } from './minimap.js';
-import { findPath } from './path.js';
-import { buildWardrobe, buildItems, COVERING_HATS } from './wardrobe.js';
-import { createAurora, byTheFire } from './aurora.js';
-import { buildPlaza, PLAZA_HALF, SEAT_HEIGHT, palette, note } from './plaza.js';
-import { OPTIONS, NO_TOP, NO_BOTTOM, pack, packExtra, unpack, loadLook } from './avatar.js';
-import { setupAvatarEditor } from './avatar-editor.js';
-import { TORSO, outline, buildClothes, garment, surface } from './clothes.js';
-import { buildFeatures } from './features.js';
+import { watchUpdates } from './online/update.js';
+import { createMinimap } from './world/minimap.js';
+import { findPath } from './world/path.js';
+import { buildWardrobe, buildItems, COVERING_HATS } from './avatar/wardrobe.js';
+import { createGacha } from './gacha/gacha.js';
+import { dress } from './gacha/cosmetics.js';
+import { createAurora, byTheFire } from './world/aurora.js';
+import { buildPlaza, PLAZA_HALF, SEAT_HEIGHT, palette, note } from './world/plaza.js';
+import { OPTIONS, NO_TOP, NO_BOTTOM, pack, packExtra, unpack, loadLook } from './avatar/avatar.js';
+import { setupAvatarEditor } from './avatar/avatar-editor.js';
+import { TORSO, outline, buildClothes, garment, surface } from './avatar/clothes.js';
+import { buildFeatures } from './avatar/features.js';
 
 const HALF = 30; // 마을 크기의 절반
 const PLAYER_RADIUS = 0.45;
@@ -444,7 +446,7 @@ async function connectAccount(store) {
     const { color, extra } = typeof saved === 'number' ? { color: saved, extra: packExtra(myLook) } : saved;
     Object.assign(myLook, unpack(color, extra).look);
     localStorage.setItem('look', JSON.stringify(myLook));
-    applyLook(me, myLook);
+    redress();
   } catch (e) {
     console.warn('아바타 계정 불러오기 실패', e);
   }
@@ -453,7 +455,7 @@ async function connectAccount(store) {
 setupAvatarEditor({
   look: myLook, makeCharacter, applyLook, breathe,
   onChange: () => {
-    applyLook(me, myLook);
+    redress();
     saveToAccount();
   },
 });
@@ -539,6 +541,7 @@ function setRemotePlayers(players) {
   for (const [id, remote] of remotes) {
     if (players[id]) continue;
     clearBubble(remote);
+    remote.costume?.clear();
     scene.remove(remote.root);
     remote.tag.material.map.dispose();
     remote.tag.material.dispose();
@@ -555,7 +558,12 @@ function setRemotePlayers(players) {
       remote.root.position.set(data.x, 0, data.z);
       remotes.set(id, remote);
     }
-    applyLook(remote, look);
+    // 모습이 바뀔 때만 다시 입힌다 (위치는 초당 여러 번 온다)
+    const shape = `${JSON.stringify(look)}/${data.wear || 0}`;
+    if (remote.shape !== shape) {
+      remote.shape = shape;
+      dress({ character: remote, look, code: data.wear, applyLook, surface });
+    }
     remote.sitting = sitting;
     remote.name = data.name;
     remote.color = OPTIONS.shirt.values[look.shirt];
@@ -743,11 +751,25 @@ function pick(e) {
   return { spot, hit, touched };
 }
 
+const gacha = createGacha({ look: myLook, makeCharacter, applyLook, surface, onWear: () => redress() });
+// 내 아바타 위에 뽑기 아이템을 입힌다
+function redress() {
+  dress({ character: me, look: myLook, code: gacha.code(), applyLook, surface });
+}
+redress();
+// 화면의 그 지점에 있는 뽑기 기계
+function machineAt(e) {
+  if (paused) return null;
+  pick(e);
+  return raycaster.intersectObjects(clickables)[0]?.object ?? null;
+}
+
 // 앉을 수 있는 곳이나 쪽지에 마우스를 올리면 손가락 모양
 renderer.domElement.addEventListener('pointermove', (e) => {
   if (e.pointerType === 'mouse') renderer.domElement.classList.toggle('pointing', !e.buttons && overSomething(e));
 });
 function overSomething(e) {
+  if (machineAt(e)) return true;
   const { spot, hit } = pick(e);
   return Boolean(spot) || Boolean(hit && Math.hypot(hit.point.x - note.x, hit.point.z - note.z) < 0.6);
 }
@@ -755,6 +777,11 @@ function overSomething(e) {
 renderer.domElement.addEventListener('pointerup', (e) => {
   // 드래그(시점 회전)는 클릭으로 보지 않는다
   if (!pressed || Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 6) return;
+  const machine = machineAt(e);
+  if (machine) {
+    gacha.open(machine.userData.gacha);
+    return;
+  }
   pendingSeat = null;
   const { spot, hit, touched } = pick(e);
   if (hit && Math.hypot(hit.point.x - note.x, hit.point.z - note.z) < 0.6) noteClosed = false;
@@ -925,7 +952,7 @@ function zoneLabel(text, x, y, z) {
   zoneLabels.push(sprite);
 }
 const zoneLabels = [];
-const { seats, seatObjects, movers, animate: animatePlaza } = buildPlaza({ scene, mesh, box, circles, rects, label: zoneLabel });
+const { seats, seatObjects, clickables, movers, animate: animatePlaza } = buildPlaza({ scene, mesh, box, circles, rects, label: zoneLabel });
 
 const drawMinimap = createMinimap({ half: HALF, plaza: PLAZA_HALF, circles, rects });
 const clock = new THREE.Clock();
@@ -952,6 +979,7 @@ renderer.setAnimationLoop((now) => {
   if (!byNote) noteClosed = false;
   noteCard.hidden = !byNote || noteClosed;
   animatePlaza(clock.elapsedTime);
+  for (const character of [me, ...remotes.values()]) character.costume?.run(clock.elapsedTime);
   aurora(dt, byTheFire([me, ...remotes.values()]));
   renderer.render(scene, camera);
   if (frame++ % 4 === 0) { // 미니맵은 가끔만 그려도 된다
@@ -970,6 +998,7 @@ watchUpdates();
 startNet({
   setPaused: (value) => { paused = value; },
   connectAccount,
+  setUser: gacha.setUser,
   // 내 머리 위에도 닉네임을 보여준다
   setName: (name) => {
     me.tag = nameTag(name);
@@ -981,6 +1010,7 @@ startNet({
     r: player.rotation.y,
     color: pack(myLook, jumpCount, me.sitting), // 아바타, 점프 횟수, 앉기
     extra: packExtra(myLook), // 얼굴, 아우터, 신발, 소품
+    wear: gacha.code(), // 뽑기에서 입은 것
   }),
   setRemotePlayers,
   say,

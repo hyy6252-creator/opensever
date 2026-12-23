@@ -28,6 +28,7 @@ export function buildPlaza({ scene, mesh, box, circles, rects, label }) {
   const seats = []; // 앉을 수 있는 자리
   const seatObjects = []; // 눌러서 앉는 가구
   const movers = []; // 움직이면서 길을 막는 것들의 위치
+  const clickables = []; // 눌러서 무언가 여는 것들
   // 모서리가 둥글고 매끈한 부품
   const finishes = new Map();
   const soft = (geometry, color, x, y, z, parent = scene, roughness = 0.75) => {
@@ -95,6 +96,18 @@ export function buildPlaza({ scene, mesh, box, circles, rects, label }) {
     seatObjects.push(group);
   };
 
+  // group 을 누를 수 있게 한다
+  const clickable = (group, data) => {
+    const bounds = new THREE.Box3().setFromObject(group);
+    const size = bounds.getSize(new THREE.Vector3());
+    const hitbox = new THREE.Mesh(box(size.x, size.y, size.z));
+    bounds.getCenter(hitbox.position);
+    hitbox.visible = false;
+    hitbox.userData = data;
+    scene.add(hitbox);
+    clickables.push(hitbox);
+  };
+
   // 벤치
   const bench = (x, z, turn) => {
     const g = place(x, z, turn, 2.4, 0.9, '#8a5a3b');
@@ -129,7 +142,7 @@ export function buildPlaza({ scene, mesh, box, circles, rects, label }) {
 
   const animate = season.build({
     scene, mesh, soft, glow, place, seatable, round, box, cylinder, sphere, circles, rects, movers, label, bench, lamp,
-    radius: PLAZA_HALF,
+    radius: PLAZA_HALF, clickable,
   });
-  return { seats, seatObjects, movers, animate };
+  return { seats, seatObjects, clickables, movers, animate };
 }

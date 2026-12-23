@@ -71,6 +71,7 @@ export async function startNet(game) {
     sessionStorage.setItem('nickname', name);
     game.setPaused(false);
     game.setName(name);
+    game.setUser(uid);
     // 아바타는 내 계정에도 저장해서 다른 기기에서 로그인해도 같은 모습이 나온다
     const lookRef = dbApi.ref(db, `looks/${uid}`);
     game.connectAccount({
@@ -85,6 +86,7 @@ export async function startNet(game) {
     let connected = false;
     let lastSent = '';
     let oldRules = false; // 규칙에 extra 가 아직 없으면 빼고 보낸다
+    let noWear = false; // 규칙에 wear 가 아직 없으면 빼고 보낸다
 
     startChat({ game, db, dbApi, uid, name });
 
@@ -95,13 +97,19 @@ export async function startNet(game) {
 
     const send = (force) => {
       if (!connected) return;
-      const { x, z, r, color, extra } = game.getState();
+      const { x, z, r, color, extra, wear } = game.getState();
       const state = { name, color, x: +x.toFixed(2), z: +z.toFixed(2), r: +r.toFixed(2) };
       if (!oldRules) state.extra = extra;
+      if (wear && !noWear) state.wear = wear;
       const json = JSON.stringify(state);
       if (!force && json === lastSent) return;
       lastSent = json;
       dbApi.set(myRef, state).catch((e) => {
+        if (state.wear !== undefined) {
+          console.warn('뽑기 아이템 전송 실패. 데이터베이스 규칙을 게시해 주세요.', e);
+          noWear = true;
+          return send(true);
+        }
         if (state.extra === undefined) return fail(e);
         console.warn('새 아바타 항목 전송 실패. 데이터베이스 규칙을 게시해 주세요.', e);
         oldRules = true;

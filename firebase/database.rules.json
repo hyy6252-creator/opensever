@@ -11,6 +11,7 @@
         "r": { ".validate": "newData.isNumber()" },
         "color": { ".validate": "newData.isNumber()" },
         "extra": { ".validate": "newData.isNumber()" },
+        "wear": { ".validate": "newData.isNumber()" },
         "$other": { ".validate": false }
       }
     },

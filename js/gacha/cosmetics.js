@@ -1,0 +1,817 @@
+// 뽑기 아이템의 모양. 기본 아바타 위에 색을 바꾸고 장식을 덧붙인다 (창의 미리보기용, 나중에 착용에도 쓴다)
+import * as THREE from 'three';
+
+const TAU = Math.PI * 2;
+const materials = new Map();
+const mat = (color, more = {}) => {
+  const key = `${color}/${JSON.stringify(more)}`;
+  if (!materials.has(key)) materials.set(key, new THREE.MeshStandardMaterial({ color, roughness: 0.75, side: THREE.DoubleSide, ...more }));
+  return materials.get(key);
+};
+const glow = (color) => mat(color, { emissive: color, emissiveIntensity: 0.8 });
+const mist = (color, opacity) => mat(color, { transparent: true, opacity, depthWrite: false });
+const ball = (r) => new THREE.SphereGeometry(r, 16, 12);
+const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const ring = (r, tube, arc = TAU) => new THREE.TorusGeometry(r, tube, 8, 40, arc);
+const tube = (points, r) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), 24, r, 10);
+const shape = (points) => {
+  const s = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
+  return new THREE.ShapeGeometry(s, 24);
+};
+const starShape = (r, inner = 0.45, tips = 5) => shape(Array.from({ length: tips * 2 }, (_, i) => {
+  const a = (i / (tips * 2)) * TAU;
+  const d = i % 2 ? r * inner : r;
+  return [Math.sin(a) * d, Math.cos(a) * d];
+}));
+const heartShape = (r) => shape(Array.from({ length: 30 }, (_, i) => {
+  const t = (i / 30) * TAU;
+  return [(r / 16) * 16 * Math.sin(t) ** 3, (r / 16) * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))];
+}));
+// 더해지는 빛. 어두운 바탕에서 환하게 번진다
+const lights = new Map();
+const light = (color, opacity = 0.8) => {
+  const key = `${color}/${opacity}`;
+  if (!lights.has(key)) lights.set(key, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+  return lights.get(key);
+};
+const crystal = () => mat(0xbfeaff, { roughness: 0.08, metalness: 0.3, emissive: 0x2f8fc4, emissiveIntensity: 0.7, transparent: true, opacity: 0.92, flatShading: true });
+const textures = new Map();
+const drawn = (key, size, paint) => {
+  if (!textures.has(key)) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    paint(canvas.getContext('2d'), size / 2);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    textures.set(key, texture);
+  }
+  return textures.get(key);
+};
+const blob = () => drawn('blob', 128, (ctx, c) => {
+  const fade = ctx.createRadialGradient(c, c, 0, c, c, c);
+  fade.addColorStop(0, 'rgba(255,255,255,0.9)');
+  fade.addColorStop(0.3, 'rgba(255,255,255,0.35)');
+  fade.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, c * 2, c * 2);
+});
+const twinkle = () => drawn('twinkle', 64, (ctx, c) => {
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * TAU;
+    const r = i % 2 ? c * 0.16 : c;
+    ctx.lineTo(c + Math.sin(a) * r, c + Math.cos(a) * r);
+  }
+  ctx.fill();
+});
+// 발밑의 마법진
+const sigil = () => drawn('sigil', 256, (ctx, c) => {
+  ctx.strokeStyle = '#fff';
+  const circle = (r, w) => { ctx.lineWidth = w; ctx.beginPath(); ctx.arc(c, c, r, 0, TAU); ctx.stroke(); };
+  circle(c - 4, 5);
+  circle(c - 18, 2);
+  circle(c * 0.45, 3);
+  for (let k = 0; k < 2; k++) {
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (let i = 0; i <= 3; i++) {
+      const a = (i / 3) * TAU + (k * Math.PI) / 3;
+      ctx.lineTo(c + Math.sin(a) * (c - 20), c + Math.cos(a) * (c - 20));
+    }
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#fff';
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * TAU;
+    ctx.beginPath();
+    ctx.arc(c + Math.sin(a) * (c - 11), c + Math.cos(a) * (c - 11), i % 4 ? 2 : 4.5, 0, TAU);
+    ctx.fill();
+  }
+});
+
+const flake = (r) => {
+  const arms = [0, 1, 2].map((i) => box(r * 2, r * 0.22, r * 0.22).rotateZ((i / 3) * Math.PI));
+  return arms;
+};
+
+// 덧붙이는 도구. 붙인 것은 clear() 로 한 번에 떼어 낸다
+function toolbox(character, look, surface) {
+  const added = [];
+  const swapped = [];
+  const ticks = [];
+  const put = (parent, geometry, material, x = 0, y = 0, z = 0) => {
+    const m = new THREE.Mesh(geometry, typeof material === 'number' ? mat(material) : material);
+    m.position.set(x, y, z);
+    parent.add(m);
+    added.push(m);
+    return m;
+  };
+  const group = (parent, x = 0, y = 0, z = 0) => {
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+    parent.add(g);
+    added.push(g);
+    return g;
+  };
+  const snowflake = (parent, r, material, x, y, z) => {
+    const g = group(parent, x, y, z);
+    for (const arm of flake(r)) put(g, arm, material);
+    return g;
+  };
+  const paint = (kind, color) => {
+    for (const m of character.parts[kind] ?? []) m.material = typeof color === 'number' ? mat(color) : color;
+  };
+  // 머리카락을 위아래로 물들인다. stops 는 아래에서 위로
+  const dye = (stops, more = {}) => {
+    const material = mat(0xffffff, { vertexColors: true, roughness: 0.55, ...more });
+    const colors = stops.map((c) => new THREE.Color(c));
+    const { base, top } = character.hair[look.hair];
+    const mix = new THREE.Color();
+    for (const piece of [...base.children, ...top.children]) {
+      const geometry = piece.geometry.clone();
+      const spot = geometry.attributes.position;
+      const shade = geometry.attributes.color;
+      for (let i = 0; i < spot.count; i++) {
+        const t = THREE.MathUtils.clamp((spot.getY(i) + 0.55) / 0.95, 0, 0.999) * (colors.length - 1);
+        mix.copy(colors[Math.floor(t)]).lerp(colors[Math.floor(t) + 1] ?? colors.at(-1), t % 1);
+        const light = shade.getX(i);
+        shade.setXYZ(i, mix.r * light, mix.g * light, mix.b * light);
+      }
+      swapped.push([piece, piece.geometry, piece.material]);
+      piece.geometry = geometry;
+      piece.material = material;
+    }
+  };
+  const sprite = (parent, map, color, size, opacity) => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color, opacity, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    s.scale.set(size, size, 1);
+    parent.add(s);
+    added.push(s);
+    return s;
+  };
+  // 번지는 빛
+  const halo = (parent, color, size, x, y, z, opacity = 0.6) => {
+    const s = sprite(parent, blob(), color, size, opacity);
+    s.position.set(x, y, z);
+    ticks.push((time) => { s.material.opacity = opacity * (0.85 + 0.15 * Math.sin(time * 2.6 + size * 7)); });
+    return s;
+  };
+  // 반짝임 여러 개. place(time, i, k) 가 위치를 정하고, k 는 0~1 로 되풀이되는 진행도
+  const sparkles = (parent, count, hues, size, place, still = false) => {
+    const all = Array.from({ length: count }, (_, i) => sprite(parent, twinkle(), hues[i % hues.length], size, 1));
+    ticks.push((time) => all.forEach((s, i) => {
+      const k = (i / count + time * 0.22) % 1;
+      s.position.set(...place(time, i, k));
+      const shine = still ? Math.abs(Math.sin(time * 1.8 + i * 1.7)) : Math.sin(k * Math.PI);
+      s.scale.setScalar(size * (0.3 + 0.9 * shine));
+      s.material.rotation = time + i;
+    }));
+  };
+  const circle = (color, radius) => {
+    const m = put(character.figure, new THREE.PlaneGeometry(radius * 2, radius * 2),
+      new THREE.MeshBasicMaterial({ map: sigil(), color, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }), 0, 0.09, 0);
+    m.rotation.x = -Math.PI / 2;
+    ticks.push((time) => {
+      m.rotation.z = time * 0.35;
+      m.material.opacity = 0.65 + 0.25 * Math.sin(time * 2.2);
+    });
+  };
+  // 머리카락 색이 위아래로 흘러간다
+  const flow = (stops, speed) => {
+    const colors = stops.map((c) => new THREE.Color(c));
+    dye(stops, { emissive: 0x1a1230 });
+    const { base: low, top: high } = character.hair[look.hair];
+    const count = low.children.length + high.children.length;
+    const mix = new THREE.Color();
+    ticks.push((time) => {
+      for (const [piece, original] of swapped.slice(-count)) {
+        const spot = piece.geometry.attributes.position;
+        const shade = piece.geometry.attributes.color;
+        const base = original.attributes.color;
+        for (let i = 0; i < spot.count; i++) {
+          const t = (((spot.getY(i) * 0.9 + time * speed) % 1) + 1) % 1 * colors.length;
+          const from = Math.floor(t) % colors.length;
+          mix.copy(colors[from]).lerp(colors[(from + 1) % colors.length], t % 1);
+          const bright = base.getX(i) * 1.05;
+          shade.setXYZ(i, mix.r * bright, mix.g * bright, mix.b * bright);
+        }
+        shade.needsUpdate = true;
+      }
+    });
+  };
+  const clear = () => {
+    for (const m of added) {
+      m.removeFromParent();
+      if (m.isMesh) m.geometry.dispose();
+      else if (m.isSprite) m.material.dispose();
+      if (m.material?.map && m.isMesh) m.material.dispose();
+    }
+    for (const [piece, geometry, material] of swapped) {
+      piece.geometry.dispose();
+      piece.geometry = geometry;
+      piece.material = material;
+    }
+    added.length = swapped.length = ticks.length = 0;
+  };
+  const front = (y) => surface(look, y) + 0.015;
+  return {
+    head: character.head, body: character.body, arms: character.arms, legs: character.legs, figure: character.figure,
+    put, group, snowflake, paint, dye, flow, halo, sparkles, circle, front, clear, tick: (fn) => ticks.push(fn), run: (time) => ticks.forEach((fn) => fn(time)),
+  };
+}
+
+// 몸 둘레를 감싸는 천. 앞은 gap 만큼 열어 둔다
+const drape = (top, bottom, height, gap = 0) => new THREE.CylinderGeometry(top, bottom, height, 40, 1, true, gap / 2, TAU - gap);
+const antlers = (d) => {
+  for (const s of [-1, 1]) {
+    d.put(d.head, tube([[s * 0.2, 2.18, 0], [s * 0.3, 2.38, 0], [s * 0.36, 2.56, 0.02]], 0.035), 0x8a5a3b);
+    d.put(d.head, tube([[s * 0.28, 2.34, 0], [s * 0.45, 2.4, 0.02], [s * 0.52, 2.5, 0.02]], 0.028), 0x8a5a3b);
+  }
+};
+
+const HAIR = { turn: 0.7, height: 1.88, distance: 2.9 };
+const BODY = { turn: 0.35, height: 1.2, distance: 4.7 };
+const HEAD = { turn: 0.4, height: 2, distance: 3.1 };
+const BACK = { turn: 2.5, height: 1.25, distance: 4.4 };
+const AROUND = { turn: 0.45, height: 1.15, distance: 5.6 };
+const noHat = { hat: 3 };
+
+// 이름: { view: 찍는 각도, set: 기본 아바타에서 바꿀 값, add: 덧붙이는 장식 }
+export const COSMETICS = {
+  // ───── 헤어 ─────
+  '반묶음': { view: { ...HAIR, turn: 2.4 }, set: { ...noHat, hair: 1 }, add: (d) => {
+    d.put(d.head, ball(0.17), 0x6b4a32, 0, 2.15, -0.36).scale.y = 0.85;
+    for (const s of [-1, 1]) d.put(d.head, new THREE.ConeGeometry(0.075, 0.17, 12), 0xef5777, s * 0.1, 2.08, -0.5).rotation.z = s * Math.PI / 2;
+    d.put(d.head, ball(0.05), 0xef5777, 0, 2.08, -0.52);
+  } },
+  '투톤 단발': { view: HAIR, set: { ...noHat, hair: 2 }, add: (d) => d.dye([0xff8fb8, 0xff8fb8, 0x3b2b25, 0x3b2b25]) },
+  '곱슬머리': { view: HAIR, set: { ...noHat, hair: 7, hairColor: 2 }, add: (d) => {
+    for (let i = 0; i < 46; i++) {
+      const a = i * 2.399;
+      const h = 1 - (i / 46) * 0.95;
+      const r = Math.sqrt(1 - h * h) * 0.46;
+      const z = Math.cos(a) * r;
+      if (z > 0.22 && h < 0.62) continue;
+      d.put(d.head, ball(0.095), 0xc08a4a, Math.sin(a) * r, 1.86 + h * 0.44, z - 0.02);
+    }
+  } },
+  '땋은 왕관머리': { view: HAIR, set: { ...noHat, hair: 1, hairColor: 3 }, add: (d) => {
+    for (let i = 0; i < 30; i++) {
+      const a = (i / 30) * TAU;
+      d.put(d.head, ball(0.072), i % 2 ? 0xf2d27a : 0xd9b35c, Math.sin(a) * 0.37, 2.17 + (i % 2) * 0.03 - Math.cos(a) * 0.04, Math.cos(a) * 0.37).scale.y = 0.8;
+    }
+    for (const a of [0.6, 1, 1.4]) d.put(d.head, ball(0.045), 0xffffff, Math.sin(a) * 0.42, 2.2, Math.cos(a) * 0.42);
+  } },
+  '파스텔 웨이브': { view: HAIR, set: { ...noHat, hair: 9 }, add: (d) => d.dye([0x9ff0d8, 0xffb8dc, 0xc9b6ff, 0xffd9ec]) },
+
+  // ───── 옷 ─────
+  '눈꽃 니트': { view: BODY, set: { top: 1, outer: 0, shirt: 5, neck: 0 }, add: (d) => {
+    d.paint('shirt', 0x3567b8);
+    d.snowflake(d.body, 0.1, mat(0xffffff), 0, 1.2, d.front(1.2));
+    for (const s of [-1, 1]) d.snowflake(d.body, 0.045, mat(0xffffff), s * 0.12, 1.31, d.front(1.31) - 0.03);
+    for (let i = -3; i <= 3; i++) d.put(d.body, ball(0.018), 0xffffff, i * 0.055, 1.02, d.front(1.02) - Math.abs(i) * 0.012);
+  } },
+  '체크 코트': { view: BODY, set: { outer: 3, outerColor: 1, neck: 0 }, add: (d) => {
+    d.paint('shirt', 0xa8323a);
+    for (const y of [0.9, 1.08, 1.26]) d.put(d.body, ring(d.front(y) + 0.012, 0.011), 0xf3e2b8, 0, y, 0).rotation.x = Math.PI / 2;
+    for (let i = 0; i < 8; i++) {
+      const a = ((i + 0.5) / 8) * TAU;
+      d.put(d.body, box(0.02, 0.5, 0.012), 0x1f4d3a, Math.sin(a) * 0.262, 1.1, Math.cos(a) * 0.21).rotation.y = a;
+    }
+  } },
+  '털부츠': { view: { turn: 0.7, height: 0.35, distance: 2.6 }, set: { shoes: 2, shoeColor: 2, bottom: 2 }, add: (d) => {
+    for (const leg of d.legs) {
+      const fur = d.put(leg, ring(0.098, 0.05), 0xfff6e6, 0, -0.45, 0);
+      fur.rotation.x = Math.PI / 2;
+      for (const s of [-1, 1]) d.put(leg, ball(0.045), 0xfff6e6, s * 0.035, -0.52, 0.14);
+    }
+  } },
+  '산타 옷': { view: BODY, set: { outer: 3, outerColor: 1, pants: 4, shoes: 2, shoeColor: 0, hat: 3, neck: 0 }, add: (d) => {
+    d.paint('shirt', 0xd12f36);
+    const fur = 0xfffaf0;
+    d.put(d.body, ring(0.25, 0.045), fur, 0, 0.78, 0).rotation.x = Math.PI / 2;
+    d.put(d.body, ring(0.13, 0.04), fur, 0, 1.4, 0).rotation.x = Math.PI / 2;
+    d.put(d.body, box(0.055, 0.56, 0.03), fur, 0, 1.08, d.front(1.1));
+    d.put(d.body, ring(d.front(0.98), 0.026), 0x231f20, 0, 0.98, 0).rotation.x = Math.PI / 2;
+    d.put(d.body, box(0.1, 0.075, 0.03), 0xf2c14e, 0, 0.98, d.front(0.98) + 0.02);
+    for (const arm of d.arms) d.put(arm, ring(0.078, 0.032), fur, 0, -0.45, 0).rotation.x = Math.PI / 2;
+    d.put(d.head, ring(0.39, 0.065), fur, 0, 2.11, -0.01).rotation.x = Math.PI / 2 - 0.12;
+    d.put(d.head, new THREE.ConeGeometry(0.37, 0.42, 28), 0xd12f36, 0, 2.32, -0.02).rotation.x = -0.16;
+    d.put(d.head, tube([[0, 2.48, -0.06], [0.14, 2.56, -0.1], [0.33, 2.46, -0.1]], 0.06), 0xd12f36);
+    d.put(d.head, ball(0.095), fur, 0.36, 2.42, -0.1);
+  } },
+  '루돌프 잠옷': { view: BODY, set: { top: 1, outer: 0, bottom: 0, shoes: 4, hat: 3, neck: 0 }, add: (d) => {
+    d.paint('shirt', 0x9a6a44);
+    d.paint('pants', 0x9a6a44);
+    d.put(d.body, ball(0.14), 0xf3ddba, 0, 1.08, d.front(1.08) - 0.09).scale.set(1, 1.35, 0.7);
+    d.put(d.head, new THREE.SphereGeometry(0.475, 32, 20, 0, TAU, 0, Math.PI * 0.4), 0x9a6a44, 0, 1.85, -0.03).rotation.x = -0.35;
+    antlers(d);
+    for (const s of [-1, 1]) d.put(d.head, ball(0.09), 0x9a6a44, s * 0.42, 2.18, -0.04).scale.set(1.3, 0.6, 0.5);
+    d.put(d.body, ball(0.07), 0xfff6e6, 0, 0.82, -0.24);
+  } },
+  '케이프': { view: { ...BODY, turn: 0.8 }, set: { outer: 0, top: 3, shirt: 6, neck: 0 }, add: (d) => {
+    d.put(d.body, drape(0.15, 0.46, 0.55, 1.5), 0xb8323f, 0, 1.13, -0.01);
+    d.put(d.body, ring(0.15, 0.04), 0xfff6e6, 0, 1.41, 0).rotation.x = Math.PI / 2;
+    d.put(d.body, ring(0.455, 0.022), 0xfff6e6, 0, 0.86, -0.01).rotation.x = Math.PI / 2;
+    d.put(d.body, ball(0.045), glow(0xf2c14e), 0, 1.36, 0.17);
+  } },
+
+  // ───── 장식 ─────
+  '귀마개': { view: HEAD, set: noHat, add: (d) => {
+    d.put(d.head, ring(0.47, 0.025, Math.PI), 0x8a5a3b, 0, 1.88, -0.02);
+    for (const s of [-1, 1]) d.put(d.head, ball(0.15), 0xff9fb8, s * 0.46, 1.83, -0.01).scale.x = 0.65;
+  } },
+  '털모자': { view: HEAD, set: noHat, add: (d) => {
+    d.put(d.head, new THREE.SphereGeometry(0.47, 32, 16, 0, TAU, 0, Math.PI * 0.38), 0x2f8f52, 0, 1.87, -0.02).rotation.x = -0.12;
+    d.put(d.head, ring(0.43, 0.065), 0xfff6e6, 0, 2.08, -0.03).rotation.x = Math.PI / 2 - 0.12;
+    d.put(d.head, ball(0.13), 0xfff6e6, 0, 2.38, -0.08);
+    for (const s of [-1, 1]) {
+      d.put(d.head, ball(0.14), 0x2f8f52, s * 0.42, 1.93, -0.03).scale.set(0.45, 1.4, 0.9);
+      d.put(d.head, ball(0.065), 0xfff6e6, s * 0.44, 1.64, -0.02);
+    }
+  } },
+  '벙어리장갑': { view: { turn: 0.3, height: 0.95, distance: 2.9 }, set: { item: 0 }, add: (d) => {
+    for (const [i, arm] of d.arms.entries()) {
+      d.put(arm, ball(0.13), 0xd9363e, 0, -0.56, 0).scale.set(0.9, 1.1, 0.9);
+      d.put(arm, ball(0.055), 0xd9363e, i ? -0.1 : 0.1, -0.52, 0.04);
+      d.put(arm, ring(0.085, 0.035), 0xfff6e6, 0, -0.45, 0).rotation.x = Math.PI / 2;
+    }
+  } },
+  '루돌프 머리띠': { view: HEAD, set: noHat, add: (d) => {
+    d.put(d.head, ring(0.455, 0.025, Math.PI * 0.8), 0xb8323f, 0, 1.86, 0.02).rotation.z = Math.PI * 0.1;
+    antlers(d);
+    d.put(d.head, ball(0.065), glow(0xff3b3b), 0, 1.78, 0.4);
+  } },
+  '눈꽃 목도리': { view: { turn: 0.3, height: 1.3, distance: 2.6 }, set: { neck: 0 }, add: (d) => {
+    const wool = 0x6fb7ea;
+    const loop = d.put(d.body, ring(0.15, 0.065), wool, 0, 1.4, 0);
+    loop.rotation.x = Math.PI / 2;
+    d.put(d.body, box(0.12, 0.34, 0.045), wool, 0.09, 1.2, d.front(1.2) + 0.02).rotation.z = 0.08;
+    d.snowflake(d.body, 0.042, mat(0xffffff), 0.095, 1.14, d.front(1.2) + 0.052);
+    for (let i = 0; i < 4; i++) d.put(d.body, box(0.016, 0.06, 0.03), 0xffffff, 0.04 + i * 0.033, 1.0, d.front(1.2) + 0.02);
+  } },
+  '선물 가방': { view: BACK, set: { item: 0 }, add: (d) => {
+    const bag = d.group(d.body, 0, 1.1, -0.34);
+    d.put(bag, box(0.4, 0.42, 0.22), 0xd9363e);
+    d.put(bag, box(0.08, 0.43, 0.232), 0xffd54f);
+    d.put(bag, box(0.41, 0.08, 0.232), 0xffd54f);
+    for (const s of [-1, 1]) {
+      d.put(bag, ring(0.07, 0.025), 0xffd54f, s * 0.07, 0.27, 0).rotation.z = s * 0.4;
+      d.put(d.body, box(0.045, 0.34, 0.02), 0x2f8f52, s * 0.14, 1.22, d.front(1.22));
+    }
+  } },
+
+  // ───── 이펙트 ─────
+  '입김': { view: { turn: 1, height: 1.75, distance: 3 }, set: {}, add: (d) => {
+    const puffs = Array.from({ length: 6 }, () => d.put(d.head, ball(0.08), mist(0xffffff, 0.55)));
+    d.tick((t) => puffs.forEach((m, i) => {
+      const k = (t * 0.45 + i / 6) % 1;
+      m.position.set(Math.sin(i * 2) * k * 0.14, 1.68 + k * 0.12 + Math.cos(i * 3) * 0.04, 0.42 + k * 0.6);
+      m.scale.setScalar(0.4 + k * 1.3 - Math.max(0, k - 0.7) * 3);
+    }));
+  } },
+  '눈 발자국': { view: { turn: 1.1, height: 0.5, distance: 4.6 }, set: {}, add: (d) => {
+    for (let i = 0; i < 5; i++) {
+      const s = i % 2 ? 1 : -1;
+      const print = d.put(d.figure, ball(0.09), mat(0x7fa6cf), s * 0.13, 0.085, -0.25 - i * 0.27);
+      print.scale.set(0.8 - i * 0.08, 0.06, 1.3 - i * 0.12);
+    }
+  } },
+  '따라다니는 눈송이': { view: AROUND, set: {}, add: (d) => {
+    const flakes = Array.from({ length: 6 }, (_, i) => d.snowflake(d.figure, 0.09, glow(i % 2 ? 0x9fdcff : 0xffffff), 0, 0, 0));
+    d.tick((t) => flakes.forEach((g, i) => {
+      const a = t * 0.8 + (i / 6) * TAU;
+      g.position.set(Math.sin(a) * 0.72, 0.6 + ((i * 0.43) % 1.5) + Math.sin(t * 1.7 + i) * 0.08, Math.cos(a) * 0.72);
+      g.rotation.z = t + i;
+    }));
+  } },
+  '하트': { view: AROUND, set: {}, add: (d) => {
+    const hearts = Array.from({ length: 7 }, (_, i) => d.put(d.figure, heartShape(0.09), glow(i % 2 ? 0xff6f9c : 0xff9fc0)));
+    d.tick((t) => hearts.forEach((m, i) => {
+      const k = (t * 0.3 + i / 7) % 1;
+      m.position.set(Math.sin(i * 2.6) * 0.62, 0.9 + k * 1.6, Math.cos(i * 1.9) * 0.35 + 0.1);
+      m.scale.setScalar(Math.sin(k * Math.PI) * 1.2);
+    }));
+  } },
+};
+
+// ───── 에픽·전설: 빛이 번지고 계속 움직인다 ─────
+Object.assign(COSMETICS, {
+  '오로라빛 머리': { view: { turn: 0.5, height: 1.72, distance: 4 }, set: { ...noHat, hair: 9 }, add: (d) => {
+    d.flow([0x8a5cff, 0x2fd8ff, 0x3dffa0, 0xeafff6, 0xff8fe0], 0.22);
+    const veils = [0x3dffa0, 0x2fd8ff, 0x9a6bff].map((color, i) => {
+      const veil = d.group(d.head, 0, 1.75 - i * 0.2, 0);
+      d.put(veil, ring(0.68 + i * 0.07, 0.014, Math.PI * 1.3), light(color));
+      veil.rotation.x = Math.PI / 2 + (i - 1) * 0.3;
+      return veil;
+    });
+    d.tick((t) => veils.forEach((v, i) => { v.rotation.z = t * (1 + i * 0.35) * (i % 2 ? -1 : 1); }));
+    d.halo(d.head, 0x46ffc0, 2.1, 0, 1.85, -0.4, 0.5);
+    d.sparkles(d.head, 16, [0xbfffe0, 0xaee8ff, 0xffffff], 0.13, (t, i, k) => [Math.sin(i * 2.4 + t * 0.6) * (0.5 + k * 0.25), 1.3 + k * 1.3, Math.cos(i * 2.4 + t * 0.6) * 0.55]);
+  } },
+  '은하수 긴 머리': { view: { turn: 0.55, height: 1.72, distance: 4 }, set: { ...noHat, hair: 1 }, add: (d) => {
+    d.flow([0xff7ad9, 0x6a4bff, 0x2433a8, 0x151a55, 0x3b2a86], 0.08);
+    d.sparkles(d.head, 26, [0xffffff, 0xffe7a0, 0xbcd0ff], 0.1, (t, i) => {
+      const a = 1.1 + ((i * 2.399) % (TAU - 2.2));
+      return [Math.sin(a) * 0.5, 1.3 + ((i * 0.381) % 0.95), Math.cos(a) * 0.5];
+    }, true);
+    const moon = d.put(d.head, ring(0.1, 0.035, Math.PI * 1.25), glow(0xffe28a), 0.34, 2.24, 0.24);
+    moon.rotation.set(0, 0.6, 1.9);
+    const orbit = d.group(d.head, 0, 2.02, 0);
+    orbit.rotation.z = 0.3;
+    d.put(orbit, ring(0.66, 0.006), light(0xaab8ff)).rotation.x = Math.PI / 2;
+    const planet = d.put(orbit, ball(0.06), glow(0xffb36b));
+    const belt = d.put(orbit, ring(0.1, 0.012), glow(0xffe2b0));
+    d.tick((t) => {
+      planet.position.set(Math.sin(t) * 0.66, 0, Math.cos(t) * 0.66);
+      belt.position.copy(planet.position);
+      belt.rotation.x = 1.2;
+    });
+    d.halo(d.head, 0x7b5cff, 2, 0, 1.8, -0.4, 0.55);
+  } },
+  '눈꽃 올림머리': { view: { turn: 0.5, height: 1.98, distance: 3.2 }, set: { ...noHat, hair: 5, hairColor: 7 }, add: (d) => {
+    d.flow([0xbcd8ff, 0xf4fbff, 0xdcd4ff, 0xffffff], 0.1);
+    for (let i = -4; i <= 4; i++) {
+      const h = 0.24 - Math.abs(i) * 0.035;
+      const spike = d.put(d.head, new THREE.OctahedronGeometry(0.05), crystal(), Math.sin(i * 0.17) * 0.4, 2.2 + h / 2 - Math.abs(i) * 0.012, Math.cos(i * 0.17) * 0.36);
+      spike.scale.set(0.7, h * 14, 0.7);
+      d.put(d.head, ball(0.025), glow(0xffffff), Math.sin(i * 0.17) * 0.41, 2.19 - Math.abs(i) * 0.012, Math.cos(i * 0.17) * 0.38);
+    }
+    d.halo(d.head, 0x9fdcff, 0.8, 0, 2.42, 0.3, 0.8);
+    const strings = [-1, 1].map((s) => {
+      const hang = d.group(d.head, s * 0.43, 2.06, 0.17);
+      for (let i = 0; i < 6; i++) d.put(hang, ball(0.02), glow(0xe4f6ff), 0, -i * 0.065, 0);
+      d.snowflake(hang, 0.07, glow(0x9fdcff), 0, -0.43, 0);
+      return hang;
+    });
+    d.tick((t) => strings.forEach((g, i) => { g.rotation.z = Math.sin(t * 2.2 + i * 2) * 0.16; }));
+    d.sparkles(d.head, 14, [0xffffff, 0xbfe8ff], 0.12, (t, i, k) => [Math.sin(i * 2.4) * 0.62, 2.55 - k * 1, Math.cos(i * 2.4) * 0.62]);
+  } },
+  '눈의 여왕 드레스': { view: { turn: 0.35, height: 1.25, distance: 5.6 }, set: { top: 4, outer: 0, bottom: 3, shoes: 3, shoeColor: 1, neck: 0 }, add: (d) => {
+    const ice = mat(0x9fdcff, { roughness: 0.2, metalness: 0.2, emissive: 0x1d4a66 });
+    d.paint('shirt', ice);
+    d.paint('pants', ice);
+    d.put(d.body, drape(0.19, 0.5, 0.75), mist(0xbfeaff, 0.55), 0, 0.62, 0);
+    d.put(d.body, drape(0.2, 0.7, 0.98, 2.1), mist(0xf2fcff, 0.42), 0, 0.73, -0.02);
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * TAU;
+      const point = d.put(d.body, new THREE.ConeGeometry(0.06, 0.2 + (i % 2) * 0.09, 4), crystal(), Math.sin(a) * 0.52, 0.22, Math.cos(a) * 0.52);
+      point.rotation.x = Math.PI;
+    }
+    // 목 뒤로 펼쳐지는 얼음 깃
+    for (let i = -4; i <= 4; i++) {
+      const a = i * 0.27;
+      const blade = d.put(d.body, new THREE.OctahedronGeometry(0.06), crystal(), Math.sin(a) * 0.34, 1.42 + Math.cos(a) * 0.3, -0.24);
+      blade.scale.set(0.6, 3.4 - Math.abs(i) * 0.3, 0.3);
+      blade.rotation.z = -a;
+    }
+    // 왕관
+    for (let i = -2; i <= 2; i++) {
+      const spike = d.put(d.head, new THREE.OctahedronGeometry(0.055), crystal(), i * 0.11, 2.36 - Math.abs(i) * 0.035, 0.16);
+      spike.scale.set(0.7, 3.2 - Math.abs(i) * 0.7, 0.7);
+    }
+    d.put(d.head, ball(0.04), glow(0x5fd0ff), 0, 2.26, 0.34);
+    d.put(d.body, ring(0.15, 0.028), glow(0xffffff), 0, 1.41, 0).rotation.x = Math.PI / 2;
+    d.put(d.body, ring(0.19, 0.024), glow(0xdff4ff), 0, 0.96, 0).rotation.x = Math.PI / 2;
+    d.put(d.body, new THREE.OctahedronGeometry(0.065), glow(0x5fd0ff), 0, 1.2, d.front(1.2) + 0.02).scale.z = 0.5;
+    d.circle(0x8fe0ff, 1.15);
+    d.halo(d.body, 0x7fd4ff, 2.4, 0, 1, -0.4, 0.45);
+    const flakes = Array.from({ length: 7 }, (_, i) => d.snowflake(d.figure, 0.075, light(i % 2 ? 0x9fdcff : 0xffffff), 0, 0, 0));
+    d.tick((t) => flakes.forEach((g, i) => {
+      const a = t * 0.6 + (i / 7) * TAU;
+      g.position.set(Math.sin(a) * 0.85, 0.5 + ((i * 0.53) % 1.7) + Math.sin(t * 1.4 + i) * 0.1, Math.cos(a) * 0.85);
+      g.rotation.z = t + i;
+    }));
+    d.sparkles(d.figure, 22, [0xffffff, 0xbfe8ff], 0.12, (t, i, k) => [Math.sin(i * 2.4) * (0.4 + k * 0.4), 0.1 + k * 1.3, Math.cos(i * 2.4) * (0.4 + k * 0.4)]);
+  } },
+  '얼음 기사 옷': { view: { turn: 0.4, height: 1.3, distance: 5.6 }, set: { top: 0, outer: 0, bottom: 0, pants: 7, shoes: 2, shoeColor: 4, hat: 3, neck: 0 }, add: (d) => {
+    const steel = mat(0xd6e6f6, { roughness: 0.18, metalness: 0.55, emissive: 0x14283a });
+    const navy = mat(0x1f3f78, { roughness: 0.6 });
+    d.paint('shirt', steel);
+    for (const [i, arm] of d.arms.entries()) {
+      const s = i ? 1 : -1;
+      d.put(arm, new THREE.SphereGeometry(0.16, 20, 12, 0, TAU, 0, Math.PI / 2), steel, 0, -0.03, 0);
+      d.put(arm, ring(0.155, 0.022), glow(0x5fd0ff), 0, -0.03, 0).rotation.x = Math.PI / 2;
+      for (const [x, h] of [[0, 0.3], [0.08, 0.2]]) d.put(arm, new THREE.ConeGeometry(0.045, h, 5), crystal(), s * x, 0.1 + h / 2, 0).rotation.z = -s * (0.2 + x * 4);
+      d.put(arm, ring(0.085, 0.032), steel, 0, -0.42, 0).rotation.x = Math.PI / 2;
+    }
+    // 날개 달린 머리띠
+    d.put(d.head, ring(0.4, 0.028), steel, 0, 2.08, -0.01).rotation.x = Math.PI / 2 - 0.1;
+    d.put(d.head, new THREE.OctahedronGeometry(0.075), glow(0x5fd0ff), 0, 2.14, 0.4).scale.z = 0.5;
+    for (const s of [-1, 1]) {
+      for (let k = 0; k < 3; k++) {
+        const plume = d.put(d.head, shape([[0, 0], [0.12, 0.09], [0.34 - k * 0.07, 0.22 - k * 0.05], [0.1, -0.02]]), mat(0xeaf6ff, { emissive: 0x3a6f96 }), s * 0.4, 2.08 - k * 0.06, -0.02);
+        plume.scale.x = s;
+        plume.rotation.y = s * 0.5;
+      }
+    }
+    d.put(d.body, new THREE.OctahedronGeometry(0.085), glow(0x5fd0ff), 0, 1.22, d.front(1.22) + 0.02).scale.z = 0.5;
+    d.put(d.body, ring(d.front(0.97), 0.032), navy, 0, 0.97, 0).rotation.x = Math.PI / 2;
+    const cape = d.put(d.body, drape(0.18, 0.55, 1.15, 3.1), navy, 0, 0.82, -0.05);
+    d.put(d.body, ring(0.55, 0.02, TAU - 3.1), glow(0x8fe0ff), 0, 0.25, -0.05).rotation.set(Math.PI / 2, 0, Math.PI / 2 + 1.55);
+    // 곁에 떠 있는 얼음 검
+    const sword = d.group(d.figure, -0.72, 1.05, 0.1);
+    const blade = d.put(sword, new THREE.OctahedronGeometry(0.1), crystal(), 0, 0.28, 0);
+    blade.scale.set(0.8, 5, 0.3);
+    d.put(sword, box(0.3, 0.055, 0.08), steel, 0, -0.25, 0);
+    d.put(sword, new THREE.CylinderGeometry(0.03, 0.03, 0.18, 10), navy, 0, -0.36, 0);
+    d.put(sword, ball(0.05), glow(0x5fd0ff), 0, -0.47, 0);
+    d.halo(sword, 0x5fd0ff, 1.1, 0, 0.3, -0.1, 0.7);
+    d.tick((t) => {
+      sword.position.y = 1.1 + Math.sin(t * 1.8) * 0.09;
+      sword.rotation.y = Math.sin(t * 0.8) * 0.5;
+      cape.scale.z = 1 + Math.sin(t * 2) * 0.06;
+    });
+    const shards = Array.from({ length: 6 }, () => d.put(d.figure, new THREE.OctahedronGeometry(0.06), crystal()));
+    d.tick((t) => shards.forEach((m, i) => {
+      const a = -t * 0.9 + (i / 6) * TAU;
+      m.position.set(Math.sin(a) * 0.9, 0.35 + Math.sin(t * 2 + i) * 0.1, Math.cos(a) * 0.9);
+      m.rotation.set(t, t + i, 0);
+      m.scale.y = 2;
+    }));
+    d.circle(0x5fd0ff, 1.05);
+    d.halo(d.body, 0x5fb8ff, 2.2, 0, 1.1, -0.45, 0.45);
+  } },
+  '밤하늘 로브': { view: { turn: 0.35, height: 1.3, distance: 5.8 }, set: { top: 2, outer: 0, shoes: 3, hat: 3, neck: 0 }, add: (d) => {
+    const night = mat(0x1d2257, { roughness: 0.45, metalness: 0.2, emissive: 0x0e1038 });
+    const gold = glow(0xf2c14e);
+    d.paint('shirt', night);
+    d.paint('pants', night);
+    d.put(d.body, drape(0.19, 0.6, 1.2, 0.9), night, 0, 0.8, 0);
+    d.put(d.body, drape(0.2, 0.68, 1.05, 2.6), mist(0x6a4bd8, 0.4), 0, 0.82, -0.04);
+    d.put(d.body, ring(0.6, 0.026), gold, 0, 0.2, 0).rotation.x = Math.PI / 2;
+    d.put(d.body, ring(0.55, 0.01), gold, 0, 0.32, 0).rotation.x = Math.PI / 2;
+    for (const s of [-1, 1]) d.put(d.body, tube([[s * 0.09, 1.4, 0.15], [s * 0.14, 0.9, 0.3], [s * 0.27, 0.22, 0.54]], 0.018), gold);
+    d.put(d.body, drape(0.16, 0.36, 0.25), night, 0, 1.3, 0);
+    d.put(d.body, ring(0.36, 0.022), gold, 0, 1.18, 0).rotation.x = Math.PI / 2;
+    d.put(d.body, starShape(0.09, 0.45, 8), glow(0xffe28a), 0, 1.27, 0.31);
+    // 별이 박힌 마법사 모자
+    d.put(d.head, new THREE.CylinderGeometry(0.64, 0.64, 0.035, 40), night, 0, 2.14, -0.03).rotation.x = -0.14;
+    d.put(d.head, new THREE.ConeGeometry(0.38, 0.6, 32), night, 0, 2.43, -0.08).rotation.x = -0.2;
+    d.put(d.head, ring(0.37, 0.03), gold, 0, 2.18, -0.03).rotation.x = Math.PI / 2 - 0.14;
+    d.put(d.head, starShape(0.085), glow(0xffffff), 0.04, 2.36, 0.25).rotation.x = -0.45;
+    const stars = Array.from({ length: 40 }, (_, i) => {
+      const a = 0.65 + ((i * 2.399) % (TAU - 1.3));
+      const h = (i + 0.5) / 40;
+      const r = 0.6 - h * 0.4 + 0.014;
+      const m = d.put(d.body, starShape(i % 5 ? 0.026 : 0.052, 0.4, 5), glow(i % 4 ? 0xffffff : 0xffe28a), Math.sin(a) * r, 0.22 + h * 1.1, Math.cos(a) * r);
+      m.rotation.y = a;
+      return m;
+    });
+    d.tick((t) => stars.forEach((m, i) => { m.scale.setScalar(0.5 + 0.8 * Math.abs(Math.sin(t * 1.8 + i))); }));
+    // 달 지팡이
+    const staff = d.group(d.figure, 0.68, 1.1, 0.15);
+    d.put(staff, new THREE.CylinderGeometry(0.022, 0.028, 1.25, 10), gold);
+    d.put(staff, ring(0.17, 0.042, Math.PI * 1.3), glow(0xffe28a), 0, 0.78, 0).rotation.z = 1.7;
+    d.put(staff, starShape(0.075), glow(0xffffff), 0, 0.78, 0);
+    d.halo(staff, 0xffd76a, 1, 0, 0.78, -0.05, 0.8);
+    d.tick((t) => { staff.position.y = 1.1 + Math.sin(t * 1.5) * 0.08; });
+    d.circle(0x9a8cff, 1.2);
+    d.halo(d.body, 0x6a5cff, 2.6, 0, 1.1, -0.5, 0.5);
+    d.sparkles(d.figure, 30, [0xffffff, 0xffe28a, 0xbcb0ff], 0.13, (t, i, k) => {
+      const a = i * 0.9 + t * 0.7;
+      return [Math.sin(a) * (0.95 - k * 0.3), k * 2.6, Math.cos(a) * (0.95 - k * 0.3)];
+    });
+  } },
+  '별빛 왕관': { view: { turn: 0.4, height: 2.12, distance: 3.5 }, set: { hat: 5, hatColor: 3 }, add: (d) => {
+    for (let i = -2; i <= 2; i++) {
+      const spike = d.put(d.head, new THREE.OctahedronGeometry(0.035), glow([0xfff3b0, 0x8fe0ff, 0xff9fc0][Math.abs(i)]), Math.sin(i * 0.5) * 0.29, 2.56 - Math.abs(i) * 0.05, Math.cos(i * 0.5) * 0.29);
+      spike.scale.y = 3 - Math.abs(i) * 0.6;
+    }
+    const big = d.put(d.head, starShape(0.13), glow(0xfff3b0), 0, 2.82, 0);
+    d.halo(d.head, 0xffd76a, 1.4, 0, 2.55, -0.1, 0.75);
+    const stars = Array.from({ length: 9 }, (_, i) => d.put(d.head, starShape(0.065), glow(i % 3 ? 0xffe28a : 0x9fdcff)));
+    d.tick((t) => {
+      big.rotation.y = t * 1.5;
+      big.position.y = 2.82 + Math.sin(t * 2) * 0.04;
+      stars.forEach((m, i) => {
+        const a = t * 1.1 + (i / 9) * TAU;
+        m.position.set(Math.sin(a) * 0.62, 2.4 + Math.sin(a * 2 + t) * 0.13, Math.cos(a) * 0.62);
+        m.rotation.z = t * 2 + i;
+      });
+    });
+    d.sparkles(d.head, 30, [0xfff3b0, 0xffffff], 0.11, (t, i, k) => {
+      const a = t * 1.1 + (i % 9 / 9) * TAU - k * 0.9;
+      return [Math.sin(a) * 0.62, 2.4 + Math.sin(a * 2 + t) * 0.13 - k * 0.14, Math.cos(a) * 0.62];
+    });
+  } },
+  '여우 꼬리': { view: { turn: 2.55, height: 1.35, distance: 5.6 }, set: noHat, add: (d) => {
+    // 끝이 하얀 다섯 갈래 꼬리와 푸른 여우불
+    const tails = [-2, -1, 0, 1, 2].map((i) => {
+      const tail = d.group(d.body, 0, 0.86, -0.18);
+      const curve = new THREE.CatmullRomCurve3([[0, 0, 0], [i * 0.16, -0.05, -0.3], [i * 0.42, 0.28, -0.46], [i * 0.52, 0.78 - Math.abs(i) * 0.13, -0.4]].map((p) => new THREE.Vector3(...p)));
+      for (let k = 0; k <= 16; k++) {
+        const u = k / 16;
+        const at = curve.getPoint(u);
+        d.put(tail, ball(0.05 + Math.sin(u * Math.PI * 0.85) * 0.11), u > 0.72 ? 0xfff6e6 : u > 0.55 ? 0xffc27a : 0xf2872e, at.x, at.y, at.z);
+      }
+      return tail;
+    });
+    for (const s of [-1, 1]) {
+      d.put(d.head, new THREE.ConeGeometry(0.16, 0.33, 4), 0xf2872e, s * 0.27, 2.32, 0).rotation.z = -s * 0.35;
+      d.put(d.head, new THREE.ConeGeometry(0.085, 0.19, 4), 0xfff6e6, s * 0.272, 2.3, 0.062).rotation.z = -s * 0.35;
+      d.put(d.head, ball(0.028), glow(0xff5a5a), s * 0.3, 1.66, 0.33);
+    }
+    d.tick((t) => tails.forEach((g, i) => { g.rotation.set(Math.sin(t * 1.7 + i) * 0.08, Math.sin(t * 2 + i * 0.6) * 0.16, 0); }));
+    const fires = [0, 1, 2].map(() => {
+      const fire = d.group(d.figure);
+      d.put(fire, ball(0.07), glow(0x7fd8ff));
+      d.put(fire, new THREE.ConeGeometry(0.055, 0.17, 12), glow(0xb8ecff), 0, 0.11, 0);
+      d.halo(fire, 0x47b8ff, 0.65, 0, 0.03, 0, 0.9);
+      return fire;
+    });
+    d.tick((t) => fires.forEach((g, i) => {
+      const a = t * 0.9 + (i / 3) * TAU;
+      g.position.set(Math.sin(a) * 0.95, 1.2 + Math.sin(t * 2.3 + i * 2) * 0.28, Math.cos(a) * 0.95);
+    }));
+  } },
+  '펭귄 친구': { view: { turn: 0.3, height: 1.05, distance: 4.8 }, set: noHat, add: (d) => {
+    // 왕관을 쓰고 풍선을 든 꼬마 펭귄
+    const pal = d.group(d.figure, 0.66, 0, 0.25);
+    d.put(pal, ball(0.24), 0x27313f, 0, 0.33, 0).scale.y = 1.25;
+    d.put(pal, ball(0.19), 0xffffff, 0, 0.3, 0.09).scale.y = 1.2;
+    d.put(pal, ball(0.21), 0x27313f, 0, 0.74, 0);
+    for (const s of [-1, 1]) {
+      d.put(pal, ball(0.055), 0xffffff, s * 0.078, 0.78, 0.17);
+      d.put(pal, ball(0.034), 0x10151c, s * 0.076, 0.78, 0.21);
+      d.put(pal, ball(0.012), glow(0xffffff), s * 0.066, 0.8, 0.245);
+      d.put(pal, ball(0.035), 0xff9fb8, s * 0.14, 0.7, 0.15).scale.z = 0.4;
+      d.put(pal, ball(0.085), 0xff9d2e, s * 0.1, 0.05, 0.07).scale.set(1, 0.5, 1.5);
+    }
+    d.put(pal, new THREE.ConeGeometry(0.055, 0.12, 10), 0xff9d2e, 0, 0.71, 0.23).rotation.x = Math.PI / 2;
+    d.put(pal, ring(0.17, 0.05), 0xd9363e, 0, 0.58, 0).rotation.x = Math.PI / 2;
+    d.put(pal, new THREE.CylinderGeometry(0.085, 0.065, 0.08, 6, 1, true), glow(0xf2c14e), 0, 0.98, 0);
+    for (let i = 0; i < 6; i++) d.put(pal, ball(0.018), glow(i % 2 ? 0xff6b6b : 0x8fd3ff), Math.sin((i / 6) * TAU) * 0.085, 1.03, Math.cos((i / 6) * TAU) * 0.085);
+    const wing = d.put(pal, ball(0.14), 0x27313f, 0.27, 0.45, 0);
+    wing.scale.set(0.3, 1.1, 0.6);
+    d.put(pal, ball(0.14), 0x27313f, -0.25, 0.36, 0).scale.set(0.3, 1.1, 0.6);
+    const balloon = d.group(pal, 0.34, 0.46, 0);
+    d.put(balloon, new THREE.CylinderGeometry(0.006, 0.006, 0.8, 6), 0xffffff, 0.04, 0.4, 0);
+    d.put(balloon, heartShape(0.2), mat(0xff6f9c, { emissive: 0x9a2f55 }), 0.08, 0.95, 0);
+    d.halo(balloon, 0xff6f9c, 0.75, 0.08, 0.95, -0.05, 0.6);
+    d.tick((t) => {
+      pal.position.y = Math.abs(Math.sin(t * 3.2)) * 0.14;
+      pal.rotation.z = Math.sin(t * 3.2) * 0.09;
+      wing.rotation.z = 1 + Math.sin(t * 9) * 0.4;
+      balloon.rotation.z = Math.sin(t * 1.6) * 0.14;
+    });
+    d.sparkles(d.figure, 8, [0xff9fc0, 0xffffff], 0.11, (t, i, k) => [0.66 + Math.sin(i * 2.4) * 0.35, 0.2 + k * 0.9, 0.25 + Math.cos(i * 2.4) * 0.3]);
+  } },
+  '오로라 날개': { view: { turn: 2.85, height: 1.5, distance: 6.4 }, set: {}, add: (d) => {
+    const feather = shape([[0, 0], [0.18, 0.07], [0.62, 0.075], [0.82, 0], [0.62, -0.055], [0.18, -0.045]]);
+    const colors = [0x9dffd0, 0x3dffa0, 0x2fe6d0, 0x35b8ff, 0x6a7cff, 0x9a5cff, 0xd26bff];
+    const wings = [-1, 1].map((s) => {
+      const wing = d.group(d.body, s * 0.08, 1.24, -0.26);
+      const side = d.group(wing);
+      side.scale.x = s;
+      // 위쪽 긴 깃과 아래쪽 짧은 깃을 두 겹으로
+      for (let i = 0; i < 9; i++) {
+        const angle = 0.95 - i * 0.23;
+        const long = 1.38 - Math.abs(i - 1.5) * 0.1;
+        for (const [size, z, opacity] of [[long, 0, 0.3], [long * 0.62, -0.02, 0.55]]) {
+          const m = d.put(side, feather, light(colors[Math.floor((i / 9) * colors.length)], opacity), 0, 0, z - i * 0.002);
+          m.scale.set(size, size * 1.15, 1);
+          m.rotation.z = angle;
+        }
+      }
+      d.put(side, tube([[0, 0, 0], [0.28, 0.36, 0], [0.64, 0.66, 0]], 0.028), glow(0xeafff6));
+      d.halo(side, 0x3dffc0, 1.5, 0.62, 0.3, -0.05, 0.55);
+      return wing;
+    });
+    d.tick((t) => wings.forEach((wing, i) => {
+      const s = i ? 1 : -1;
+      wing.rotation.y = s * (0.18 + 0.3 * Math.sin(t * 2.2));
+      wing.rotation.z = s * Math.sin(t * 2.2 - 0.6) * 0.08;
+    }));
+    d.sparkles(d.figure, 34, [0xbfffe0, 0x9fdcff, 0xe0c0ff], 0.13, (t, i, k) => [
+      Math.sin(i * 7.3) * 1.35 + Math.sin(t + i) * 0.08, 2.1 - k * 2, -0.35 + Math.cos(i * 3.7) * 0.25,
+    ]);
+    d.halo(d.body, 0x35d0e0, 2.4, 0, 1.2, -0.5, 0.5);
+    d.circle(0x3dffc0, 0.95);
+  } },
+  '빛나는 후광': { view: { turn: 0.3, height: 1.7, distance: 5.2 }, set: noHat, add: (d) => {
+    const gold = 0xffd76a;
+    // 머리 뒤의 햇살 바퀴
+    const sun = d.group(d.head, 0, 1.9, -0.52);
+    d.put(sun, ring(0.68, 0.022), glow(0xffe28a));
+    d.put(sun, ring(0.79, 0.008), light(gold));
+    const rays = d.group(sun);
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * TAU;
+      const long = i % 2 ? 0.24 : 0.46;
+      const ray = d.put(rays, shape([[-0.045, 0], [0, long], [0.045, 0]]), light(i % 2 ? 0xfff6d0 : gold, 0.9), Math.sin(a) * 0.8, Math.cos(a) * 0.8, 0);
+      ray.rotation.z = -a;
+    }
+    for (let i = 0; i < 8; i++) d.put(sun, starShape(0.055, 0.3, 4), glow(0xffffff), Math.sin((i / 8) * TAU) * 0.68, Math.cos((i / 8) * TAU) * 0.68, 0.03);
+    const halo = d.group(d.head, 0, 2.52, -0.02);
+    d.put(halo, ring(0.3, 0.038), glow(0xfff0a8)).rotation.x = Math.PI / 2;
+    d.put(halo, ring(0.3, 0.1), mist(0xffe9a8, 0.3)).rotation.x = Math.PI / 2;
+    d.halo(halo, gold, 1.3, 0, 0, 0, 0.8);
+    d.tick((t) => {
+      rays.rotation.z = t * 0.35;
+      rays.scale.setScalar(1 + Math.sin(t * 2.4) * 0.05);
+      halo.position.y = 2.52 + Math.sin(t * 2) * 0.035;
+    });
+    d.put(d.figure, drape(0.45, 0.72, 2.9), light(gold, 0.12), 0, 1.4, 0);
+    d.sparkles(d.figure, 30, [0xfff6d0, 0xffd76a, 0xffffff], 0.13, (t, i, k) => [Math.sin(i * 2.4) * (0.35 + (i % 4) * 0.13), k * 2.8, Math.cos(i * 2.4) * (0.35 + (i % 4) * 0.13)]);
+    d.halo(d.head, gold, 2.6, 0, 1.9, -0.7, 0.6);
+    d.circle(gold, 1.1);
+  } },
+  '별가루 발자국': { view: { turn: 1, height: 1, distance: 5.6 }, set: {}, add: (d) => {
+    const hues = [0xffe28a, 0xffffff, 0x9fdcff, 0xff9fd8];
+    const dust = Array.from({ length: 40 }, (_, i) => d.put(d.figure, starShape(0.07, 0.35, 4), glow(hues[i % 4])));
+    d.tick((t) => dust.forEach((m, i) => {
+      const k = (i / 40 + t * 0.14) % 1;
+      m.position.set(Math.sin(i * 5.1) * 0.3, 0.06 + Math.abs(Math.sin(i * 3.3 + t * 2)) * 0.45 * (1 - k), -0.1 - k * 1.7);
+      m.scale.setScalar(1.5 - k);
+      m.rotation.y = t * 2 + i;
+    }));
+    d.sparkles(d.figure, 46, hues, 0.16, (t, i, k) => {
+      const a = k * TAU * 2.4 - t * 1.6;
+      return [Math.sin(a) * 0.55, 0.1 + k * 2.1, Math.cos(a) * 0.55];
+    });
+    d.circle(0xffd76a, 0.85);
+  } },
+  '눈보라': { view: { turn: 0.45, height: 1.2, distance: 5.8 }, set: {}, add: (d) => {
+    const snow = Array.from({ length: 110 }, (_, i) => d.put(d.figure, ball(0.018 + (i % 3) * 0.009), glow(0xeaf6ff)));
+    d.tick((t) => snow.forEach((m, i) => {
+      const k = (i / 110 + t * 0.11) % 1;
+      const a = i * 0.7 + t * 3;
+      const r = 0.45 + k * 0.55;
+      m.position.set(Math.sin(a) * r, k * 2.4, Math.cos(a) * r);
+    }));
+    const winds = [0, 1, 2, 3].map((i) => {
+      const wind = d.group(d.figure, 0, 0.35 + i * 0.55, 0);
+      d.put(wind, ring(0.55 + i * 0.13, 0.016, Math.PI * 1.1), light(i % 2 ? 0x9fdcff : 0xffffff, 0.75)).rotation.x = Math.PI / 2;
+      return wind;
+    });
+    const shards = Array.from({ length: 8 }, () => d.put(d.figure, new THREE.OctahedronGeometry(0.065), crystal()));
+    d.tick((t) => {
+      winds.forEach((g, i) => { g.rotation.y = t * (3 - i * 0.3) + i * 1.7; });
+      shards.forEach((m, i) => {
+        const a = t * 1.8 + (i / 8) * TAU;
+        m.position.set(Math.sin(a) * 0.9, 0.4 + ((i * 0.31) % 1.5), Math.cos(a) * 0.9);
+        m.rotation.set(t * 2, i, t);
+        m.scale.y = 2.2;
+      });
+    });
+    d.circle(0x8fd8ff, 1.15);
+    d.halo(d.body, 0x9fdcff, 2.3, 0, 1, -0.45, 0.45);
+  } },
+  '얼음꽃 걸음': { view: { turn: 0.45, height: 0.85, distance: 5.4 }, set: {}, add: (d) => {
+    const blooms = [[0.6, 0.35], [-0.65, 0.15], [0.3, -0.6], [-0.35, -0.85], [0.9, -0.3], [-0.75, 0.7], [0.15, 0.8], [-0.95, -0.35], [0.75, 0.8]].map(([x, z]) => {
+      const g = d.group(d.figure, x, 0, z);
+      for (const [count, reach, tall, tilt] of [[7, 0.13, 0.34, 1], [5, 0.055, 0.28, 0.4]]) {
+        for (let k = 0; k < count; k++) {
+          const a = (k / count) * TAU;
+          d.put(g, new THREE.ConeGeometry(0.06, tall, 5), crystal(), Math.sin(a) * reach, tall * 0.36, Math.cos(a) * reach).rotation.set(Math.cos(a) * tilt, 0, -Math.sin(a) * tilt);
+        }
+      }
+      d.put(g, new THREE.OctahedronGeometry(0.07), glow(0xffffff), 0, 0.22, 0);
+      d.halo(g, 0x5fd0ff, 0.6, 0, 0.2, 0, 0.7);
+      return g;
+    });
+    d.tick((t) => blooms.forEach((g, i) => { g.scale.setScalar(0.45 + 0.8 * Math.sin(((t * 0.3 + i * 0.23) % 1) * Math.PI)); }));
+    d.circle(0x8fe0ff, 1.3);
+    d.sparkles(d.figure, 26, [0xffffff, 0xbfe8ff, 0x8fd8ff], 0.12, (t, i, k) => [Math.sin(i * 2.4) * (0.4 + (i % 5) * 0.13), k * 1.7, Math.cos(i * 2.4) * (0.4 + (i % 5) * 0.13)]);
+    d.halo(d.body, 0x5fd0ff, 2, 0, 0.7, -0.5, 0.35);
+  } },
+});
+
+// 캐릭터에 아이템을 입힌다. 돌려받은 도구의 run(time) 으로 움직이고 clear() 로 벗긴다
+export function wear({ character, look, name, applyLook, surface }) {
+  const item = COSMETICS[name];
+  const shown = { ...look, ...item.set };
+  applyLook(character, shown);
+  const tools = toolbox(character, shown, surface);
+  item.add(tools);
+  tools.run(1.3);
+  return { view: item.view, run: tools.run, clear: tools.clear };
+}
+
+// 입은 것을 숫자 하나로 주고받는다. 번호가 바뀌면 안 되므로 새 아이템은 각 줄 뒤에만 덧붙인다 (줄마다 15개까지)
+const WEARABLES = [
+  ['반묶음', '투톤 단발', '곱슬머리', '땋은 왕관머리', '파스텔 웨이브', '은하수 긴 머리', '눈꽃 올림머리', '오로라빛 머리'],
+  ['눈꽃 니트', '체크 코트', '털부츠', '산타 옷', '루돌프 잠옷', '케이프', '눈의 여왕 드레스', '얼음 기사 옷', '밤하늘 로브'],
+  ['귀마개', '털모자', '벙어리장갑', '루돌프 머리띠', '눈꽃 목도리', '선물 가방', '별빛 왕관', '여우 꼬리', '펭귄 친구', '오로라 날개', '빛나는 후광'],
+  ['입김', '눈 발자국', '따라다니는 눈송이', '하트', '별가루 발자국', '눈보라', '얼음꽃 걸음'],
+];
+export const encodeWear = (worn) => WEARABLES.reduce((code, names, i) => code + (names.indexOf(worn[i]) + 1) * 16 ** i, 0);
+const decodeWear = (code) => WEARABLES.map((names, i) => names[(Math.floor(code / 16 ** i) % 16) - 1]);
+
+// 마을의 캐릭터에게 입은 것을 모두 입힌다. code 가 0 이면 원래 아바타로 돌아온다
+export function dress({ character, look, code, applyLook, surface }) {
+  character.costume?.clear();
+  character.costume = null;
+  const [hair, cloth, accessory, effect] = decodeWear(code || 0);
+  // 옷이 먼저, 머리가 나중이라 머리 아이템의 '모자 없음'이 이긴다
+  const items = [cloth, hair, accessory, effect].filter(Boolean).map((name) => COSMETICS[name]);
+  const shown = Object.assign({ ...look }, ...items.map((item) => item.set));
+  applyLook(character, shown);
+  if (!items.length) return;
+  const tools = toolbox(character, shown, surface);
+  for (const item of items) item.add(tools);
+  tools.run(1.3);
+  character.costume = tools;
+}

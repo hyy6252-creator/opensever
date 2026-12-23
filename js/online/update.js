@@ -1,7 +1,9 @@
 // 새 버전이 배포되면 접속 중인 사람에게 알린다.
 // 배포할 때마다 version.json 의 version 값을 바꿔야 알림이 뜬다.
 const CHECK_INTERVAL = 60_000; // ms
-const FILES = ['./', 'index.html', 'main.js', 'net.js', 'chat.js', 'avatar.js', 'avatar-editor.js', 'minimap.js', 'wardrobe.js', 'plaza.js', 'winter.js', 'optimize.js', 'clothes.js', 'features.js', 'aurora.js', 'tree.js', 'path.js', 'update.js', 'firebase-config.js'];
+const FILES = [
+  './', 'index.html', 'css/style.css', 'js/main.js', 'js/avatar/avatar.js', 'js/avatar/avatar-editor.js', 'js/avatar/clothes.js', 'js/avatar/features.js', 'js/avatar/wardrobe.js', 'js/world/plaza.js', 'js/world/winter.js', 'js/world/tree.js', 'js/world/aurora.js', 'js/world/path.js', 'js/world/minimap.js', 'js/world/optimize.js', 'js/online/net.js', 'js/online/chat.js', 'js/online/update.js', 'js/online/firebase-config.js', 'js/gacha/gacha.js', 'js/gacha/cosmetics.js',
+];
 
 async function fetchVersion() {
   try {

@@ -31,9 +31,22 @@ python -m http.server 8000
 ## 멀티플레이 설정 (Firebase)
 1. Authentication > 로그인 방법에서 Google 사용 설정
 2. Authentication > 설정 > 승인된 도메인에 `localhost`, `hyy6252-creator.github.io` 추가
-3. Realtime Database 만들기, 규칙 탭에 `database.rules.json` 내용 게시
-4. 프로젝트 설정 > 내 앱에서 웹 앱을 추가하고 `firebaseConfig` 를 `firebase-config.js` 에 입력
+3. Realtime Database 만들기, 규칙 탭에 `firebase/database.rules.json` 내용 게시
+4. 프로젝트 설정 > 내 앱에서 웹 앱을 추가하고 `firebaseConfig` 를 `js/online/firebase-config.js` 에 입력
 
 ## 계절 광장
 
-광장의 내용은 계절 파일(`winter.js`)에 있어요. 다른 계절은 같은 모양(`palette`, `paintFloor`, `build`)의 파일을 만들고 `plaza.js` 의 `import * as season` 한 줄과 `update.js` 의 파일 목록을 바꾸면 됩니다.
+광장의 내용은 계절 파일(`js/world/winter.js`)에 있어요. 다른 계절은 같은 모양(`palette`, `paintFloor`, `build`)의 파일을 만들고 `plaza.js` 의 `import * as season` 한 줄과 `update.js` 의 파일 목록을 바꾸면 됩니다.
+
+## 폴더 구성
+
+| 위치 | 내용 |
+|---|---|
+| `index.html`, `version.json` | 시작 화면과 배포 버전 |
+| `css/` | 화면 꾸밈 |
+| `js/main.js` | 마을을 띄우고 조작하는 시작점 |
+| `js/avatar/` | 캐릭터 옷, 얼굴, 머리, 아바타 편집 창 |
+| `js/world/` | 광장, 계절 장식, 오로라, 길찾기, 미니맵 |
+| `js/online/` | 로그인, 위치 공유, 채팅, 업데이트 알림 |
+| `js/gacha/` | 뽑기 창과 아이템 모양 |
+| `firebase/` | 데이터베이스 규칙 (콘솔에 붙여 넣는 원본) |
