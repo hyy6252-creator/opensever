@@ -43,10 +43,10 @@ controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN };
 controls.enableRotate = false; // 확대·축소만 된다
 controls.enableDamping = false; // 손을 뗀 뒤 미끄러지면 누르는 곳이 빗나간다
 controls.minDistance = 28;
-controls.maxDistance = 140;
+controls.maxDistance = 270; // 마을 전체가 한눈에 들어오는 거리
 
 // 휠 한 칸에 한 단계씩 확대·축소한다 (두 손가락 벌리기는 OrbitControls 그대로)
-const ZOOM_LEVELS = [controls.minDistance, 42, 63, VIEW_DISTANCE, controls.maxDistance];
+const ZOOM_LEVELS = [controls.minDistance, 42, 63, VIEW_DISTANCE, 140, 195, controls.maxDistance];
 let zoomGoal = null; // 옮겨 가는 중인 거리
 let wheelSum = 0;
 addEventListener('wheel', (e) => {
