@@ -20,7 +20,9 @@ const RUB = 8; // 비벼야 하는 시간(초)
 const RANK_REWARD = [15, 10, 5]; // 평생 처음 들어간 순서대로
 const REVISIT = 2; // 그다음 주부터
 const TRIES = 10; // 하루에 문을 밀어 볼 수 있는 횟수
-const CAVE = 5.2; // 보물방 반지름
+const CAVE = 11; // 지하 동굴 반지름
+const POOL = { x: -6.2, z: 2.6, r: 2.6 }; // 지하수 웅덩이
+const LANDING = 5.6; // 떨어지는 자리 (x, z 같은 값)
 
 export const weekKey = () => { // 이번 주 월요일 날짜
   const day = new Date();
@@ -253,20 +255,159 @@ export function createVault({ village, circles, clickables, me, warp, toast, vis
 
   // ───── 지하 보물방 ─────
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0e1630);
-  scene.add(new THREE.HemisphereLight(0xbcd6ff, 0x25305a, 1.5));
-  const torch = new THREE.PointLight(0xffc46b, 30, 14);
-  torch.position.set(0, 3.5, 0);
-  scene.add(torch);
-  part(scene, new THREE.CylinderGeometry(CAVE + 0.6, CAVE + 1.2, 0.6, 40), solid(0x8fb4dd, { roughness: 0.7 }), 0, -0.24);
-  for (let i = 0; i < 46; i++) { // 둘레의 얼음 기둥. 화면 앞쪽은 낮게
-    const a = (i / 46) * TAU;
-    const front = Math.cos(a - Math.PI / 4) > 0.2;
-    const height = front ? 0.35 : 1.6 + (hash(`ice${i}`) % 100) / 60;
-    const ice = part(scene, new THREE.ConeGeometry(0.55, height, 6), solid(0xa9d8ff, { transparent: true, opacity: 0.8, roughness: 0.15 }),
-      Math.sin(a) * (CAVE + 0.55), height / 2, Math.cos(a) * (CAVE + 0.55));
-    ice.rotation.y = i;
+  scene.background = new THREE.Color(0x070a14);
+  scene.add(new THREE.HemisphereLight(0x8fa9d8, 0x1a1426, 0.85));
+  const lantern = (color, power, far, x, y, z) => {
+    const light = new THREE.PointLight(color, power, far);
+    light.position.set(x, y, z);
+    scene.add(light);
+    return light;
+  };
+  const center = lantern(0xffc46b, 34, 15, 0, 3.6, 0);
+  lantern(0x56e6ff, 30, 14, POOL.x, 2, POOL.z);
+  lantern(0x6fd8ff, 34, 16, -7.5, 3.2, -6);
+  lantern(0xc08bff, 30, 16, 6.5, 3.2, -8);
+  const rnd = (key) => (hash(key) % 1000) / 1000;
+  const obstacles = []; // 동굴 안에서 지나갈 수 없는 곳
+
+  // 바닥: 검은 암반 위에 깔린 옛 돌판
+  const rock = (color) => solid(color, { roughness: 0.95, flatShading: true });
+  part(scene, new THREE.CylinderGeometry(CAVE + 2.4, CAVE + 3.4, 1, 48), rock(0x2b2f42), 0, -0.52);
+  const slab = new THREE.CylinderGeometry(1, 1, 0.05, 6);
+  const slabs = [rock(0x424860), rock(0x383e55), rock(0x4b5068)];
+  for (let i = 0; i < 150; i++) {
+    const a = i * 2.4;
+    const r = Math.sqrt((i + 0.5) / 150) * (CAVE - 0.4);
+    const m = part(scene, slab, slabs[i % 3], Math.sin(a) * r, 0, Math.cos(a) * r);
+    m.scale.set(0.55 + rnd(`s${i}`) * 0.3, 1, 0.55 + rnd(`t${i}`) * 0.3);
+    m.rotation.y = rnd(`u${i}`) * 3;
   }
+
+  // 암벽: 뒤쪽은 높이 쌓고 화면 앞쪽은 낮게
+  const boulder = new THREE.DodecahedronGeometry(1, 0);
+  const walls = [rock(0x353a52), rock(0x2a2e44), rock(0x41405a)];
+  for (let i = 0; i < 64; i++) {
+    const a = (i / 64) * TAU;
+    const front = Math.cos(a - Math.PI / 4);
+    const layers = front > 0.25 ? 1 : front > -0.35 ? 2 : 4;
+    for (let k = 0; k < layers; k++) {
+      const size = 1.25 - k * 0.14 + rnd(`w${i}.${k}`) * 0.55;
+      const r = CAVE + 1 + k * 0.45 + rnd(`x${i}.${k}`) * 0.5;
+      const m = part(scene, boulder, walls[(i + k) % 3], Math.sin(a) * r, k * 1.45 + (front > 0.25 ? 0 : 0.6), Math.cos(a) * r);
+      m.scale.set(size, size * (front > 0.25 ? 0.55 : 1.15), size);
+      m.rotation.set(i, k * 2 + i, 0);
+    }
+  }
+  // 바닥에서 솟은 석순
+  for (let i = 0; i < 16; i++) {
+    const a = Math.PI * 0.75 + (i / 16) * Math.PI * 1.5;
+    const r = CAVE - 0.5 - rnd(`m${i}`) * 0.7;
+    const h = 0.8 + rnd(`n${i}`) * 1.9;
+    part(scene, new THREE.ConeGeometry(0.22 + h * 0.13, h, 6), walls[i % 3], Math.sin(a) * r, h / 2, Math.cos(a) * r);
+    obstacles.push({ x: Math.sin(a) * r, z: Math.cos(a) * r, r: 0.5 });
+  }
+
+  // 빛나는 수정 무더기
+  const gem = new THREE.OctahedronGeometry(1, 0);
+  const crystals = [[0x7ee8ff, '110, 220, 255'], [0xc79bff, '185, 135, 255'], [0x8dffc4, '120, 255, 190']]
+    .map(([color, rgb]) => ({ rgb, material: solid(color, { emissive: color, emissiveIntensity: 0.65, roughness: 0.2, flatShading: true }) }));
+  const halos = [];
+  [[-9.4, -2.4, 0], [-7.6, -6.6, 0], [-3.4, -9.6, 2], [2.4, -10, 1], [6.8, -7.4, 1], [9.6, -2.6, 2], [-9, 4.6, 2], [3.4, 9.4, 1]].forEach(([x, z, kind], n) => {
+    const { rgb, material } = crystals[kind];
+    for (let i = 0; i < 6; i++) {
+      const h = i ? 0.35 + rnd(`c${n}.${i}`) * 0.55 : 1.35;
+      const off = i ? 0.55 : 0;
+      const m = part(scene, gem, material, x + Math.sin(i * 1.3) * off, h * 0.75, z + Math.cos(i * 1.3) * off);
+      m.scale.set(h * 0.26, h, h * 0.26);
+      m.rotation.set(Math.cos(i * 1.3) * off * 0.7, i, -Math.sin(i * 1.3) * off * 0.7);
+    }
+    halos.push(glow(scene, rgb, 4.2, x, 1.3, z));
+    obstacles.push({ x, z, r: 0.85 });
+  });
+
+  // 지하수 웅덩이
+  const water = part(scene, new THREE.CircleGeometry(POOL.r, 40), solid(0x1b7f95, { emissive: 0x0f5a78, emissiveIntensity: 0.9, roughness: 0.08, metalness: 0.3 }), POOL.x, 0.05, POOL.z);
+  water.rotation.x = -Math.PI / 2;
+  for (let i = 0; i < 22; i++) {
+    const a = (i / 22) * TAU;
+    const size = 0.22 + rnd(`p${i}`) * 0.22;
+    part(scene, boulder, walls[i % 3], POOL.x + Math.sin(a) * (POOL.r + 0.1), 0.08, POOL.z + Math.cos(a) * (POOL.r + 0.1)).scale.setScalar(size);
+  }
+  const ripples = [0, 1, 2].map(() => {
+    const ring_ = part(scene, new THREE.RingGeometry(0.92, 1, 40), new THREE.MeshBasicMaterial({ color: 0x9ff4ff, transparent: true, depthWrite: false }), POOL.x, 0.07, POOL.z);
+    ring_.rotation.x = -Math.PI / 2;
+    return ring_;
+  });
+  obstacles.push({ x: POOL.x, z: POOL.z, r: POOL.r + 0.1 });
+
+  // 옛 신전의 기둥과 횃불
+  const pillar = rock(0x6a6d85);
+  const flames = [];
+  [[-4.4, -4.4, 2.8, true], [4.4, -4.4, 2.8, true], [6.6, 1.2, 1.3, false], [1.2, -7.2, 1.7, false], [-1.4, 6.8, 0.8, false], [7.4, -3, 2.8, true], [-3, -7, 2.8, true]].forEach(([x, z, h, lit]) => {
+    part(scene, new THREE.CylinderGeometry(0.62, 0.7, 0.3, 8), pillar, x, 0.15, z);
+    part(scene, new THREE.CylinderGeometry(0.38, 0.44, h, 8), pillar, x, h / 2 + 0.3, z);
+    obstacles.push({ x, z, r: 0.7 });
+    if (!lit) return part(scene, boulder, pillar, x + 0.9, 0.2, z + 0.5).scale.set(0.45, 0.28, 0.36);
+    part(scene, new THREE.CylinderGeometry(0.55, 0.36, 0.26, 8), gold, x, h + 0.42, z);
+    const flame = part(scene, new THREE.ConeGeometry(0.26, 0.7, 8), new THREE.MeshBasicMaterial({ color: 0xffa23a }), x, h + 0.9, z);
+    flames.push({ flame, halo: glow(scene, '255, 160, 70', 2.8, x, h + 0.95, z) });
+  });
+
+  // 상자가 놓인 제단과 바닥의 문양
+  part(scene, new THREE.CylinderGeometry(3.1, 3.2, 0.05, 40), rock(0x5b5f7a), 0, 0.02);
+  const runes = part(scene, new THREE.CircleGeometry(2.9, 48), new THREE.MeshBasicMaterial({
+    map: canvasTexture(512, 512, (ctx) => {
+      ctx.strokeStyle = ctx.fillStyle = '#ffd978';
+      for (const [r, w] of [[244, 7], [196, 3], [112, 3]]) {
+        ctx.lineWidth = w;
+        ctx.beginPath();
+        ctx.arc(256, 256, r, 0, TAU);
+        ctx.stroke();
+      }
+      ctx.font = '900 34px "Gowun Batang", Batang, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let i = 0; i < 12; i++) {
+        ctx.save();
+        ctx.translate(256, 256);
+        ctx.rotate((i / 12) * TAU);
+        ctx.fillText(['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'][i], 0, -220);
+        ctx.fillRect(-2, -190, 4, i % 3 ? 26 : 74);
+        ctx.restore();
+      }
+    }),
+    transparent: true, depthWrite: false,
+  }), 0, 0.06);
+  runes.rotation.x = -Math.PI / 2;
+
+  // 상자 뒤의 금화 더미
+  const coinGeometry = new THREE.CylinderGeometry(0.12, 0.12, 0.035, 14);
+  [[-1.7, -0.9, 0.9], [-0.6, -1.9, 1.1], [-2.1, 0.3, 0.5], [0.6, -2.2, 0.6]].forEach(([x, z, size], n) => {
+    for (let i = 0; i < 70 * size; i++) {
+      const r = rnd(`g${n}.${i}`) * size * 0.75;
+      const a = i * 2.4;
+      const m = part(scene, coinGeometry, gold, x + Math.sin(a) * r, 0.08 + (size * 0.75 - r) * rnd(`h${n}.${i}`) * 0.8, z + Math.cos(a) * r);
+      m.rotation.set(rnd(`i${n}.${i}`) - 0.5, i, rnd(`j${n}.${i}`) - 0.5);
+    }
+    part(scene, gem, crystals[n % 3].material, x + 0.2, size * 0.55, z + 0.2).scale.set(0.13, 0.19, 0.13);
+    obstacles.push({ x, z, r: size * 0.6 });
+  });
+
+  // 떨어져 내려온 구멍에서 비치는 빛과 떠다니는 먼지
+  const beam = part(scene, new THREE.CylinderGeometry(0.7, 1.7, 11, 24, 1, true), new THREE.MeshBasicMaterial({
+    color: 0xbfe0ff, transparent: true, opacity: 0.09, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending,
+  }), LANDING, 5.5, LANDING);
+  beam.castShadow = false;
+  const motes = new Float32Array(240 * 3);
+  for (let i = 0; i < 240; i++) {
+    const a = i * 2.4;
+    const r = Math.sqrt(rnd(`q${i}`)) * CAVE;
+    motes.set([Math.sin(a) * r, rnd(`y${i}`) * 5, Math.cos(a) * r], i * 3);
+  }
+  const dust = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(motes, 3)),
+    new THREE.PointsMaterial({ color: 0xcfe8ff, size: 0.07, transparent: true, opacity: 0.7, depthWrite: false }));
+  scene.add(dust);
+
   const chest = new THREE.Group();
   chest.rotation.y = Math.PI / 4;
   scene.add(chest);
@@ -287,11 +428,6 @@ export function createVault({ village, circles, clickables, me, warp, toast, vis
     c.visible = false;
     return c;
   });
-  for (let i = 0; i < 40; i++) { // 바닥에 흩어진 옛 동전
-    const a = i * 2.4;
-    const r = 1.4 + ((i * 0.618) % 1) * 3;
-    part(scene, new THREE.CylinderGeometry(0.11, 0.11, 0.03, 14), gold, Math.sin(a) * r, 0.08, Math.cos(a) * r).rotation.y = i;
-  }
 
   const hud = document.getElementById('vault-hud');
   let state = 'out'; // out: 마을, falling: 떨어지는 중, in: 보물방
@@ -312,7 +448,7 @@ export function createVault({ village, circles, clickables, me, warp, toast, vis
     failed = false;
     lid.rotation.x = 0;
     scene.add(me.root);
-    warp(2.6, 2.6);
+    warp(LANDING, LANDING);
     me.root.rotation.y = -Math.PI * 0.75;
     hud.hidden = false;
     document.body.classList.add('in-vault');
@@ -354,7 +490,8 @@ export function createVault({ village, circles, clickables, me, warp, toast, vis
       ? '고장이 난 듯하다… 시간이 멈춰 있다'
       : '째깍째깍, 시계가 정상적으로 가고 있다', 2800),
     blocked(x, z) {
-      return state === 'falling' || Math.hypot(x, z) > CAVE || Math.hypot(x, z) < 1.15;
+      return state === 'falling' || Math.hypot(x, z) > CAVE - 0.3 || Math.hypot(x, z) < 1.15
+        || obstacles.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + 0.3);
     },
     update(time) {
       now = time;
@@ -374,6 +511,22 @@ export function createVault({ village, circles, clickables, me, warp, toast, vis
       if (opened === null && !failed && drop === 1 && near) open();
       const t = opened === null ? 0 : time - opened;
       lid.rotation.x = -Math.min(1.9, t * 3);
+      // 동굴의 움직임: 횃불, 수정, 물결, 먼지
+      flames.forEach(({ flame, halo }, i) => {
+        const flick = Math.sin(time * 9 + i * 2) * 0.12 + Math.sin(time * 23 + i) * 0.07;
+        flame.scale.set(1, 1 + flick, 1);
+        halo.material.opacity = 0.75 + flick;
+      });
+      halos.forEach((halo, i) => { halo.material.opacity = 0.55 + 0.25 * Math.sin(time * 1.3 + i); });
+      ripples.forEach((ring_, i) => {
+        const k = (time * 0.25 + i / 3) % 1;
+        ring_.scale.setScalar(0.2 + k * (POOL.r - 0.4));
+        ring_.material.opacity = 0.45 * (1 - k);
+      });
+      runes.rotation.z = time * 0.08;
+      center.intensity = 34 + Math.sin(time * 7) * 3;
+      dust.position.y = Math.sin(time * 0.4) * 0.35;
+      dust.rotation.y = time * 0.015;
       shine.material.opacity = opened === null ? 0.3 + 0.15 * Math.sin(time * 3) : 1;
       coins.forEach((c, i) => {
         const k = (t - i * 0.03) / 1.2;
