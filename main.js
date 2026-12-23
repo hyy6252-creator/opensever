@@ -7,6 +7,7 @@ import { watchUpdates } from './update.js';
 import { createMinimap } from './minimap.js';
 import { findPath } from './path.js';
 import { buildWardrobe, buildItems, COVERING_HATS } from './wardrobe.js';
+import { createAurora, byTheFire } from './aurora.js';
 import { buildPlaza, PLAZA_HALF, SEAT_HEIGHT, palette } from './plaza.js';
 import { OPTIONS, NO_TOP, NO_BOTTOM, pack, packExtra, unpack, loadLook } from './avatar.js';
 import { setupAvatarEditor } from './avatar-editor.js';
@@ -73,7 +74,8 @@ function stepZoom(dt) {
   camera.position.copy(controls.target).add(offset.setLength(distance));
 }
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0x88aa66, 1.4));
+const skyLight = new THREE.HemisphereLight(0xffffff, 0x88aa66, 1.4);
+scene.add(skyLight);
 const sun = new THREE.DirectionalLight(0xfff2d6, 1.8);
 sun.position.set(20, 30, 10);
 sun.castShadow = true;
@@ -649,7 +651,7 @@ function updateRemotes(dt) {
     // 0.15초마다 받는 위치 사이를 부드럽게 따라간다
     remote.root.position.lerp(remote.goal, 1 - Math.exp(-8 * dt));
     remote.root.rotation.y = remote.heading;
-    animate(remote, moving, dt, 5);
+    animate(remote, moving, dt, 6.5);
   }
 }
 
@@ -808,7 +810,7 @@ function update(dt) {
     - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
   const s = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0)
     - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
-  const speed = keys.has('ShiftLeft') || keys.has('ShiftRight') ? 9 : 5;
+  const speed = keys.has('ShiftLeft') || keys.has('ShiftRight') ? 11 : 6.5;
   let step = speed * dt;
 
   // 걸어가던 가구 근처에서 멈추면 앉는다
@@ -914,6 +916,7 @@ const { seats, seatObjects, movers, animate: animatePlaza } = buildPlaza({ scene
 const drawMinimap = createMinimap({ half: HALF, plaza: PLAZA_HALF, circles, rects });
 const clock = new THREE.Clock();
 mergeStatic(scene);
+const aurora = createAurora({ scene, sky: skyLight, sun });
 
 // 걷거나 화면이 움직일 때는 매 프레임, 가만히 있을 때는 초당 30번만 그려 전력을 아낀다
 const IDLE_FRAME_MS = 1000 / 30;
@@ -932,6 +935,7 @@ renderer.setAnimationLoop((now) => {
   updateRemotes(dt);
   expireBubbles();
   animatePlaza(clock.elapsedTime);
+  aurora(dt, byTheFire([me, ...remotes.values()]));
   renderer.render(scene, camera);
   if (frame++ % 4 === 0) { // 미니맵은 가끔만 그려도 된다
     drawMinimap({
