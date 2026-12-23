@@ -10,7 +10,9 @@ import { buildWardrobe, buildItems, COVERING_HATS } from './avatar/wardrobe.js';
 import { createGacha } from './gacha/gacha.js';
 import { dress } from './gacha/cosmetics.js';
 import { createAurora, byTheFire } from './world/aurora.js';
-import { buildPlaza, PLAZA_HALF, SEAT_HEIGHT, palette, note } from './world/plaza.js';
+import { buildPlaza, PLAZA_HALF, SEAT_HEIGHT, palette, notes } from './world/plaza.js';
+import { createSecrets } from './world/secrets.js';
+import { createQuestBoard } from './world/questboard.js';
 import { OPTIONS, NO_TOP, NO_BOTTOM, pack, packExtra, unpack, loadLook } from './avatar/avatar.js';
 import { setupAvatarEditor } from './avatar/avatar-editor.js';
 import { TORSO, outline, buildClothes, garment, surface } from './avatar/clothes.js';
@@ -426,7 +428,7 @@ function animate(character, moving, dt, speed) {
     for (const arm of character.arms) arm.rotation.x = -0.45;
   }
   breathe(character, !moving && !jumping, sitting ? -0.45 : 0);
-  const labelY = LABEL_Y + (sitting ? character.figure.position.y : 0);
+  const labelY = LABEL_Y + (character.headRoom ?? 0) + (sitting ? character.figure.position.y : 0); // 머리 위 장식이 있으면 이름을 더 올린다
   if (character.tag) character.tag.position.y = labelY;
   if (character.bubble) character.bubble.position.y = labelY;
 }
@@ -751,7 +753,22 @@ function pick(e) {
 const gacha = createGacha({ look: myLook, makeCharacter, applyLook, surface, onWear: () => redress() });
 // 내 아바타 위에 뽑기 아이템을 입힌다
 function redress() {
-  dress({ character: me, look: myLook, code: gacha.code(), applyLook, surface });
+  dress({ character: me, look: shownLook(), code: gacha.code(), applyLook, surface });
+}
+const SNACK_MS = 25000;
+let snack = null; // 장터에서 받아 잠깐 들고 있는 간식
+let snackTimer;
+let pendingSnack = null; // 가게까지 걸어가는 중
+function shownLook() {
+  return snack ? { ...myLook, item: snack } : myLook;
+}
+function eatSnack(item) {
+  pendingSnack = null;
+  snack = item;
+  clearTimeout(snackTimer);
+  snackTimer = setTimeout(() => { snack = null; redress(); }, SNACK_MS);
+  redress();
+  secrets.eat(item);
 }
 redress();
 setupAvatarEditor({
@@ -775,20 +792,41 @@ renderer.domElement.addEventListener('pointermove', (e) => {
 function overSomething(e) {
   if (machineAt(e)) return true;
   const { spot, hit } = pick(e);
-  return Boolean(spot) || Boolean(hit && Math.hypot(hit.point.x - note.x, hit.point.z - note.z) < 0.6);
+  return Boolean(spot) || Boolean(hit && (noteAt(hit.point) || secrets.nearCarrot(hit.point.x, hit.point.z)));
 }
 
 renderer.domElement.addEventListener('pointerup', (e) => {
   // 드래그(시점 회전)는 클릭으로 보지 않는다
   if (!pressed || Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 6) return;
   const machine = machineAt(e);
+  pendingSnack = null;
+  if (machine?.userData.quest) { // 퀘스트 팻말: 바로 펼쳐 본다
+    questBoard.open();
+    return;
+  }
+  if (machine?.userData.note) { // 팻말: 앞으로 가서 읽는다
+    pendingSeat = null;
+    noteClosed = false;
+    walkTo(machine.userData.x, machine.userData.z);
+    return;
+  }
+  if (machine?.userData.snack !== undefined) { // 장터 가게: 앞까지 가서 받는다
+    const { snack: item, x, z } = machine.userData;
+    pendingSeat = null;
+    if (Math.hypot(x - player.position.x, z - player.position.z) < 1.6) eatSnack(item);
+    else {
+      walkTo(x, z);
+      pendingSnack = { item, x, z };
+    }
+    return;
+  }
   if (machine) {
     gacha.open(machine.userData.gacha);
     return;
   }
   pendingSeat = null;
   const { spot, hit, touched } = pick(e);
-  if (hit && Math.hypot(hit.point.x - note.x, hit.point.z - note.z) < 0.6) noteClosed = false;
+  if (hit && noteAt(hit.point)) noteClosed = false;
   if (spot) {
     if (Math.hypot(spot.x - player.position.x, spot.z - player.position.z) < 3) {
       sitOn(spot);
@@ -803,7 +841,11 @@ renderer.domElement.addEventListener('pointerup', (e) => {
 });
 
 // 쪽지 가까이 가면 내용을 보여 준다
+function noteAt(point) {
+  return notes.some((n) => Math.hypot(point.x - n.x, point.z - n.z) < 0.6);
+}
 const noteCard = document.getElementById('note');
+const noteText = document.getElementById('note-text');
 let noteClosed = false; // 닫은 뒤에는 자리를 떴다가 다시 오거나 쪽지를 눌러야 다시 뜬다
 document.getElementById('note-close').addEventListener('click', (e) => {
   noteClosed = true;
@@ -863,7 +905,11 @@ function update(dt) {
     if (Math.hypot(pendingSeat.x - player.position.x, pendingSeat.z - player.position.z) < 3.5) sitOn(pendingSeat);
     pendingSeat = null;
   }
-  if (f || s) pendingSeat = null;
+  if (f || s) pendingSeat = pendingSnack = null;
+  if (pendingSnack && !target) {
+    if (Math.hypot(pendingSnack.x - player.position.x, pendingSnack.z - player.position.z) < 1.8) eatSnack(pendingSnack.item);
+    pendingSnack = null;
+  }
 
   move.set(0, 0, 0);
   if (f || s) {
@@ -957,11 +1003,13 @@ function zoneLabel(text, x, y, z) {
 }
 const zoneLabels = [];
 const { seats, seatObjects, clickables, movers, animate: animatePlaza } = buildPlaza({ scene, mesh, box, circles, rects, label: zoneLabel });
+const questBoard = createQuestBoard({ scene, circles, clickables, has: (key) => gacha.has(key) });
 
 const drawMinimap = createMinimap({ half: HALF, plaza: PLAZA_HALF, circles, rects });
 const clock = new THREE.Clock();
 mergeStatic(scene);
 const aurora = createAurora({ scene, sky: skyLight, sun });
+const secrets = createSecrets({ scene, me, remotes, blocked, reward: gacha.reward, has: gacha.has, toast: gacha.toast });
 
 // 걷거나 화면이 움직일 때는 매 프레임, 가만히 있을 때는 초당 30번만 그려 전력을 아낀다
 const IDLE_FRAME_MS = 1000 / 30;
@@ -980,8 +1028,13 @@ renderer.setAnimationLoop((now) => {
   update(dt);
   updateRemotes(dt);
   expireBubbles();
-  const byNote = Math.hypot(player.position.x - note.x, player.position.z - note.z) <= 1.4;
+  const byNote = notes.find((n) => Math.hypot(player.position.x - n.x, player.position.z - n.z) <= 1.4);
   if (!byNote) noteClosed = false;
+  else if (noteText.dataset.text !== byNote.text) {
+    noteText.innerHTML = noteText.dataset.text = byNote.text; // 마을에 정해 둔 글만 들어온다
+    noteClosed = false;
+    noteCard.classList.toggle('board', Boolean(byNote.board));
+  }
   noteCard.hidden = !byNote || noteClosed;
   animatePlaza(clock.elapsedTime);
   // 뽑기 아이템의 움직임은 두 화면에 한 번, 가까운 캐릭터만. 화면을 축소하면 이펙트와 움직임을 끈다
@@ -990,7 +1043,11 @@ renderer.setAnimationLoop((now) => {
     character.costume?.lod(far);
     if (!far && frame % 2 === 0 && character.root.position.distanceToSquared(me.root.position) < 40 ** 2) character.costume?.run(clock.elapsedTime);
   }
-  aurora(dt, byTheFire([me, ...remotes.values()]));
+  const auroraUp = byTheFire([me, ...remotes.values()]);
+  aurora(dt, auroraUp);
+  if (auroraUp && !paused && gacha.reward('aurora', 5)) gacha.toast('✨ 오로라를 발견했어요! · 첫 발견 코인 +5', 3200);
+  secrets.update(clock.elapsedTime);
+  questBoard.update();
   renderer.render(scene, camera);
   if (frame++ % 4 === 0) { // 미니맵은 가끔만 그려도 된다
     drawMinimap({
@@ -1010,6 +1067,8 @@ startNet({
   setPaused: (value) => { paused = value; },
   connectAccount,
   setUser: gacha.setUser,
+  setQuests: questBoard.setShared,
+  connectQuests: questBoard.connect,
   // 내 머리 위에도 닉네임을 보여준다
   setName: (name) => {
     me.tag = nameTag(name);
@@ -1020,7 +1079,7 @@ startNet({
     z: player.position.z,
     r: player.rotation.y,
     color: pack(myLook, jumpCount, me.sitting), // 아바타, 점프 횟수, 앉기
-    extra: packExtra(myLook) + gacha.code()[1] * WEAR_UNIT, // 얼굴, 아우터, 신발, 소품 + 뽑기 표정·수염·피부
+    extra: packExtra(shownLook()) + gacha.code()[1] * WEAR_UNIT, // 얼굴, 아우터, 신발, 소품 + 뽑기 표정·수염·피부
     wear: gacha.code()[0], // 뽑기에서 입은 것
   }),
   setRemotePlayers,

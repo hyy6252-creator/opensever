@@ -6,7 +6,15 @@ const TAU = Math.PI * 2;
 const SPOT = 14; // 네 구역 중심의 거리
 
 // 모닥불 옆에 떨어진 쪽지 (숨은 기믹의 단서)
-export const note = { x: -SPOT + 2.9, z: -SPOT - 2.9 }; // 의자를 누를 때 헷갈리지 않게 떨어진 곳
+const note = { x: -SPOT + 2.9, z: -SPOT - 2.9 }; // 의자를 누를 때 헷갈리지 않게 떨어진 곳
+export const notes = [
+  { ...note, text: '하나의 온기로는<br>닿지 않는다.' },
+  { x: -SPOT + 3.7, z: SPOT - 1.4, board: true, text: '언 손엔 잔부터,<br>둥근 것으로 속을 데우고,<br>물고기는 맨 나중에.' },
+];
+// 스케이트 타는 펭귄의 자리. 얼음 하트의 단서를 중얼거린다 (secrets.js)
+export const penguinSpots = [];
+// 코를 잃어버린 눈사람
+export const snowman = { x: SPOT - 2.8, z: SPOT - 1.2, turn: Math.PI / 4, group: null, nose: null };
 
 // 마을 전체에 쓰는 계절 색
 export const palette = {
@@ -184,7 +192,43 @@ export function build(kit) {
       solid(cx + 2.5, cz + 2.5, 0.65, '#ffffff');
     }
     // 누가 흘리고 간 쪽지: 반듯하지 않게, 귀퉁이를 접어서
-    {
+    for (const { x: noteX, z: noteZ, board, text } of notes) {
+      if (board) { // 장터는 눈 쌓인 나무 팻말
+        const g = new THREE.Group();
+        g.position.set(noteX, 0, noteZ);
+        g.rotation.y = Math.PI / 4; // 화면에서 바로 읽히게
+        scene.add(g);
+        for (const side of [-1, 1]) soft(cylinder(0.055, 0.07, 1.15, 10), 0x6e4428, side * 0.6, 0.57, -0.03, g, 0.9);
+        soft(round(1.62, 0.86, 0.1, 0.05), 0x8a5a3b, 0, 0.93, 0, g, 0.9);
+        const face = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.75), new THREE.MeshStandardMaterial({
+          roughness: 0.85,
+          map: canvasTexture(512, 256, (ctx) => {
+            ctx.fillStyle = '#d9ab74';
+            ctx.fillRect(0, 0, 512, 256);
+            ctx.strokeStyle = 'rgba(122,78,46,0.35)'; // 나뭇결
+            ctx.lineWidth = 3;
+            for (let i = 0; i < 9; i++) {
+              ctx.beginPath();
+              for (let x = 0; x <= 512; x += 16) ctx.lineTo(x, 16 + i * 28 + Math.sin(x * 0.025 + i * 2) * 5);
+              ctx.stroke();
+            }
+            ctx.fillStyle = '#2e1808';
+            ctx.font = '900 48px "Gowun Batang", Batang, serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            text.split('<br>').forEach((line, i) => ctx.fillText(line, 256, 62 + i * 66, 470));
+          }),
+        }));
+        face.position.set(0, 0.93, 0.056);
+        g.add(face);
+        const snow = soft(round(1.7, 0.12, 0.18, 0.06), 0xffffff, 0, 1.38, 0, g, 0.95);
+        snow.rotation.z = 0.012;
+        drift(noteX - 0.45, noteZ + 0.45, 0.16);
+        drift(noteX + 0.45, noteZ - 0.45, 0.2);
+        for (const side of [-1, 0, 1]) solid(noteX + side * 0.45, noteZ - side * 0.45, 0.22, '#8a5a3b');
+        clickable(g, { note: true, x: noteX + 0.75, z: noteZ + 0.75 }); // 누르면 앞으로 가서 읽는다
+        continue;
+      }
       const paper = new THREE.PlaneGeometry(0.4, 0.52, 4, 4);
       const spot = paper.attributes.position;
       for (let i = 0; i < spot.count; i++) {
@@ -210,7 +254,7 @@ export function build(kit) {
         }),
       }));
       m.rotation.set(-Math.PI / 2, 0, 0.5);
-      m.position.set(note.x, 0.11, note.z);
+      m.position.set(noteX, 0.11, noteZ);
       m.receiveShadow = true;
       scene.add(m);
     }
@@ -270,6 +314,7 @@ export function build(kit) {
       return g;
     });
     movers.push(...penguins.map((g) => g.position));
+    penguinSpots.push(...penguins.map((g) => g.position));
     animations.push(() => penguins.forEach((g, i) => {
       const time = Date.now() / 1000; // 모두의 화면에서 펭귄이 같은 자리에 있도록 시계를 쓴다
       const angle = time * (0.55 + i * 0.07) + i * 2.1;
@@ -308,11 +353,12 @@ export function build(kit) {
     sprite(halo('255, 190, 90'), 1.8, ix, 0.6, iz + 2.2);
     solid(ix, iz, 2.3, '#cfe6f7');
     // 눈사람 가족
-    const snowman = (x, z, s, scarf) => {
+    const build = (x, z, s, scarf) => {
       const g = place(x, z, Math.PI / 4);
       g.scale.setScalar(s);
       for (const [r, y] of [[0.62, 0.6], [0.45, 1.45], [0.32, 2.1]]) soft(sphere(r), 0xffffff, 0, y, 0, g, 0.95);
-      soft(new THREE.ConeGeometry(0.07, 0.36, 10), 0xff8c2e, 0, 2.08, 0.44, g).rotation.x = Math.PI / 2;
+      const nose = soft(new THREE.ConeGeometry(0.07, 0.36, 10), 0xff8c2e, 0, 2.08, 0.44, g);
+      nose.rotation.x = Math.PI / 2;
       for (const dx of [-0.11, 0.11]) soft(sphere(0.045), 0x1c120c, dx, 2.2, 0.28, g, 0.2);
       for (const y of [1.3, 1.52]) soft(sphere(0.055), 0x2b2f36, 0, y, 0.44, g);
       soft(new THREE.TorusGeometry(0.28, 0.09, 10, 24), scarf, 0, 1.84, 0, g, 0.9).rotation.x = Math.PI / 2;
@@ -320,10 +366,14 @@ export function build(kit) {
       soft(cylinder(0.21, 0.23, 0.34, 24), scarf, 0, 2.54, 0, g, 0.6);
       for (const side of [-1, 1]) soft(cylinder(0.03, 0.04, 0.75, 8), 0x6e4428, side * 0.7, 1.65, 0, g).rotation.z = -side * 1.1;
       solid(x, z, 0.62 * s, '#ffffff');
+      return { g, nose };
     };
-    snowman(cx - 2.8, cz - 1.2, 1.1, 0xd9363e);
-    snowman(cx - 1.7, cz - 2.6, 0.8, 0x3d8bd9);
-    snowman(cx - 3.4, cz + 0.2, 0.6, 0xf2b632);
+    const first = build(snowman.x, snowman.z, 1.1, 0xd9363e);
+    first.g.userData.dynamic = true; // 춤을 추므로 합치지 않는다
+    snowman.group = first.g;
+    snowman.nose = first.nose;
+    build(cx - 1.7, cz - 2.6, 0.8, 0x3d8bd9);
+    build(cx - 3.4, cz + 0.2, 0.6, 0xf2b632);
     // 눈뭉치 더미
     for (const [x, z] of [[cx - 2.2, cz + 2.6], [cx + 3.6, cz + 1.4]]) {
       for (const [dx, y, dz] of [[-0.22, 0.2, 0], [0.22, 0.2, 0], [0, 0.2, 0.36], [0, 0.55, 0.12]]) soft(sphere(0.23), 0xffffff, x + dx, y, z + dz, scene, 0.95);
@@ -364,15 +414,17 @@ export function build(kit) {
       for (let i = 0; i < 9; i++) glow(sphere(0.06), i % 2 ? 0xffe066 : 0xff6b6b, -1.2 + i * 0.3, 2.62 - Math.sin((i / 8) * Math.PI) * 0.14, 0.72, g);
       sign(title, 1.7, '#fff3e6', '#8f1f28', 0, 2.28, 0.75, g);
       goods(g);
+      return g;
     };
-    hut(cz - 3.2, 0xc9443f, '핫초코', (g) => {
+    const stall4 = hut(cz - 3.2, 0xc9443f, '핫초코', (g) => {
       soft(cylinder(0.32, 0.28, 0.45, 20), 0xd7dbe0, -0.6, 1.45, 0.2, g, 0.2);
       for (let i = 0; i < 4; i++) {
         soft(cylinder(0.11, 0.09, 0.2), [0xd9363e, 0x3d8bd9, 0xffffff, 0x2f8f52][i], 0.05 + i * 0.3, 1.33, 0.4, g, 0.3);
         soft(sphere(0.07), 0xfff0d8, 0.05 + i * 0.3, 1.45, 0.4, g);
       }
     });
-    hut(cz - 0.1, 0x2f6f8f, '붕어빵', (g) => {
+    clickable(stall4, { snack: 4, x: cx - 1.7, z: cz - 3.2 });
+    const stall2 = hut(cz - 0.1, 0x2f6f8f, '붕어빵', (g) => {
       soft(round(1, 0.18, 0.6, 0.04), 0x2b2f36, -0.5, 1.32, 0.2, g, 0.3);
       for (let i = 0; i < 6; i++) {
         const x = 0.15 + (i % 3) * 0.34;
@@ -381,11 +433,13 @@ export function build(kit) {
         soft(new THREE.ConeGeometry(0.09, 0.12, 8), 0xc47f3a, x - 0.19, 1.3, z, g).rotation.z = -Math.PI / 2;
       }
     });
-    hut(cz + 3, 0x2f7d46, '귤 · 호떡', (g) => {
+    clickable(stall2, { snack: 2, x: cx - 1.7, z: cz - 0.1 });
+    const stall1 = hut(cz + 3, 0x2f7d46, '귤 · 호떡', (g) => {
       for (let i = 0; i < 14; i++) soft(sphere(0.12), 0xff9d24, -0.95 + (i % 5) * 0.21, 1.3 + Math.floor(i / 10) * 0.18, 0.15 + Math.floor((i % 10) / 5) * 0.24, g, 0.6);
       soft(cylinder(0.34, 0.34, 0.1, 20), 0x2b2f36, 0.65, 1.27, 0.25, g, 0.3);
       for (const [x, z] of [[0.52, 0.2], [0.78, 0.3]]) soft(cylinder(0.12, 0.12, 0.05, 16), 0xc47f3a, x, 1.35, z, g);
     });
+    clickable(stall1, { snack: 1, x: cx - 1.7, z: cz + 3 });
     // 난로가 있는 식탁
     const tx = cx + 1;
     const tz = cz + 0.2;

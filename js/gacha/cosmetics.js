@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OPTIONS } from '../avatar/avatar.js';
 import { HEAD_Y, shade, gloss, drape, cut, overEars, parted, swept, straight, strand } from '../avatar/wardrobe.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { goldenFish } from '../world/goldfish.js';
 
 const TAU = Math.PI * 2;
 const materials = new Map();
@@ -2810,6 +2811,26 @@ deluxe('토끼 귀 모자', (d) => {
   d.halo(d.head, 0xffb8dc, 2.1, 0, 2.05, -0.6, 0.42);
 }, { turn: 0.45, height: 1.8, distance: 5.4 });
 
+// ───── 황금 붕어빵: 뽑기에는 없고, 장터의 비밀 메뉴를 찾은 사람만 쓴다 ─────
+COSMETICS['황금 붕어빵'] = { view: { turn: 0.35, height: 2.5, distance: 3 }, still: false, headRoom: 0.45, add: (d) => {
+  const holder = d.group(d.head, 0, 2.77, 0);
+  const fish = goldenFish();
+  const [body, rays] = fish.children;
+  rays.scale.setScalar(1.15);
+  fish.scale.setScalar(0.52);
+  holder.add(fish);
+  d.sparkles(holder, 6, [0xfff3b0, 0xffffff], 0.1, (t, i) => {
+    const a = (i / 6) * TAU + t * 1.2;
+    return [Math.cos(a) * 0.46, Math.sin(a) * 0.24, Math.sin(a) * 0.3];
+  }, true);
+  d.tick((t) => {
+    holder.position.y = 2.77 + Math.sin(t * 2.2) * 0.035;
+    body.rotation.y = Math.sin(t * 1.4) * 0.6;
+    body.rotation.z = Math.sin(t * 2.2) * 0.07;
+    rays.material.rotation = t * 0.5;
+  });
+} };
+
 for (const [name, item] of Object.entries(COSMETICS)) item.name = name;
 
 // 캐릭터에 아이템을 입힌다. 돌려받은 도구의 run(time) 으로 움직이고 clear() 로 벗긴다
@@ -2837,7 +2858,7 @@ export const SLOTS = {
   hat: ['귀마개', '털모자', '루돌프 머리띠', '별빛 왕관', '빨간 리본', '고양이 머리띠', '꼬마 산타모자', '딸기 비니', '코발트 비니', '민트 볼캡', '체리 볼캡', '딥 틸 볼캡', '병아리 버킷햇', '하늘 버킷햇', '머스터드 버킷햇', '세이지 버킷햇', '라벤더 베레모', '버터 베레모', '꽃 화관', '해바라기 화관', '토끼 귀 머리띠', '꼬마 악마 뿔', '새싹 머리핀', '리본 머리띠', '흰 고양이 귀', 'RGB 게이밍 헤드셋', '왕관', '얼음 왕관', '사파이어 왕관', '네온 고양이 헤드셋', '번개 다람쥐 모자', '불꽃 도마뱀 모자', '새싹 개구리 모자', '상어 모자', '천체 왕관', '마왕의 뿔', '공룡 모자', '토끼 귀 모자', '귤 머리'],
   glasses: ['하트 안경', '빨간 동그란 안경', '라벤더 동그란 안경', '민트 동그란 안경', '골드 사각 안경', '코발트 사각 안경', '핑크 선글라스', '블루 미러 선글라스', '틸 선글라스', '별 선글라스', '은빛 별 선글라스', '보라 하트 안경'],
   neck: ['눈꽃 목도리', '빨간 머플러', '하늘 머플러', '레몬 머플러', '퍼플레드 머플러', '세이지 머플러', '머스터드 머플러'],
-  deco: ['벙어리장갑', '선물 가방', '여우 꼬리', '펭귄 친구', '오로라 날개', '빛나는 후광', '크로스백', '곰인형', '민트 크로스백', '핑크 크로스백', '코발트 크로스백', '라벤더 크로스백', '버터 크로스백'],
+  deco: ['벙어리장갑', '선물 가방', '여우 꼬리', '펭귄 친구', '오로라 날개', '빛나는 후광', '크로스백', '곰인형', '민트 크로스백', '핑크 크로스백', '코발트 크로스백', '라벤더 크로스백', '버터 크로스백', '황금 붕어빵'],
   effect: ['입김', '눈 발자국', '따라다니는 눈송이', '하트', '별가루 발자국', '눈보라', '얼음꽃 걸음', '음표', '비눗방울', '반짝반짝', '낙엽', '나비', '색종이', '공전 구슬', '반딧불', '졸음 Zzz', '꽃잎 흩날림', '칼바람 샤샤샥', '번개 지지직', '은하 소용돌이', '김 모락모락', '오라 기둥', '먹구름'],
   face: ['아잉눈 >_<', '하트눈', '빙글빙글 눈 @_@', '콧물 · 침', '눈물 폭포 ㅠㅠ'],
   beard: ['산타 수염', '산적 수염', '무지개 수염', '도사 수염'],
@@ -2893,6 +2914,7 @@ export function dress({ character, look, code, applyLook, surface }) {
   const items = ORDER.map((slot) => worn[slot]).filter(Boolean).map((name) => COSMETICS[name]);
   const shown = Object.assign({ ...look }, ...items.map((item) => item.set));
   applyLook(character, shown);
+  character.headRoom = Math.max(0, ...items.map((item) => item.headRoom ?? 0));
   if (!items.length) return;
   const tools = toolbox(character, shown, surface);
   for (const item of items) {

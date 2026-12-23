@@ -15,6 +15,13 @@
         "$other": { ".validate": false }
       }
     },
+    "quests": {
+      ".read": "auth != null",
+      "$key": {
+        ".write": "auth != null && !data.exists()",
+        ".validate": "$key.matches(/^(aurora|nose|heart|recipe)$/) && newData.val() === true"
+      }
+    },
     "looks": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",

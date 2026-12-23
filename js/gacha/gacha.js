@@ -62,11 +62,11 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
 
   const dialog = $('gacha');
   let toastTimer;
-  const toast = (text) => {
+  const toast = (text, ms = 1800) => {
     $('toast').textContent = text;
     $('toast').hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { $('toast').hidden = true; }, 1800);
+    toastTimer = setTimeout(() => { $('toast').hidden = true; }, ms);
   };
 
   function createStage(canvas) {
@@ -524,7 +524,8 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
     owned(slot) {
       if (!closet.allowed()) return [];
       const grade = (name) => CATEGORIES.flatMap(({ items }) => items.map((pool, g) => (pool.includes(name) ? g : -1))).find((g) => g >= 0);
-      return SLOTS[slot].filter((name) => saved.owned.includes(name)).map((name) => ({ name, grade: grade(name) }));
+      const have = (name) => saved.owned.includes(name) || (name === '황금 붕어빵' && saved.found?.includes('recipe')); // 비밀 메뉴 보상
+      return SLOTS[slot].filter(have).map((name) => ({ name, grade: grade(name) ?? 3 }));
     },
     worn: () => ({ ...saved.worn }),
     wear(worn) {
@@ -544,6 +545,17 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
       if (uid) setTimeout(warm, 2000);
     },
     warm,
+    toast,
+    // 처음 발견한 비밀이면 코인을 주고 true
+    has: (key) => !!saved.found?.includes(key),
+    reward(key, coins) {
+      saved.found ??= [];
+      if (saved.found.includes(key)) return false;
+      saved.found.push(key);
+      saved.coins += coins;
+      keep();
+      return true;
+    },
     code: () => encodeWear(saved.worn), // 지금 입은 것
     open(index) {
       if (!closet.allowed()) return toast('로그인하면 뽑기를 할 수 있어요');

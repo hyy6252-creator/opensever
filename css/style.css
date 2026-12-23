@@ -66,6 +66,23 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 }
 #note-close:hover { background: rgb(90 65 40 / .12); }
 #note[hidden] { display: none; }
+#note.board {
+  transform: translateX(-50%); border: 6px solid #8a5a3b; border-radius: 10px; color: #4a2c16;
+  background: repeating-linear-gradient(#d9ab74 0 13px, #cf9f68 13px 15px);
+}
+
+#quest {
+  width: min(560px, calc(100vw - 24px)); padding: 0; border: 8px solid #8a5a3b; border-radius: 16px; background: #d9ab74; overflow: hidden;
+  box-shadow: 0 16px 40px rgb(40 25 10 / .4);
+}
+#quest::backdrop { background: rgb(20 25 40 / .35); }
+#quest canvas { display: block; width: 100%; }
+#quest-close {
+  position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: #4a2c16; font: 15px/30px var(--font);
+}
+#quest-close:hover { background: rgb(90 65 40 / .15); }
+#quest-close:focus { outline: none; }
 
 #toast {
   position: fixed; z-index: 2; left: 50%; top: 40%; transform: translateX(-50%); padding: 12px 24px; white-space: nowrap;

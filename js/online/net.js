@@ -97,6 +97,13 @@ export async function startNet(game) {
 
     startChat({ game, db, dbApi, uid, name });
 
+    // 해금한 비밀은 모두가 함께 본다. 로컬에서 시험한 것은 서버에 올리지 않는다
+    const questWarn = (e) => console.warn('비밀 해금 공유 실패. 데이터베이스 규칙을 게시해 주세요.', e);
+    dbApi.onValue(dbApi.ref(db, 'quests'), (snapshot) => game.setQuests(Object.keys(snapshot.val() || {})), questWarn);
+    if (!['localhost', '127.0.0.1'].includes(location.hostname)) {
+      game.connectQuests((key) => dbApi.set(dbApi.ref(db, `quests/${key}`), true).catch(questWarn));
+    }
+
     const fail = (e) => {
       console.error(e);
       $('status').textContent = '서버 접근이 거부됐어요. 데이터베이스 규칙을 확인해 주세요.';

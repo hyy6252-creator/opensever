@@ -6,7 +6,7 @@ import * as season from './winter.js';
 export const PLAZA_HALF = 26; // 둥근 광장의 반지름
 export const SEAT_HEIGHT = 0.55; // 땅에 앉을 때보다 이만큼 높이 앉는다
 export const palette = season.palette;
-export const note = season.note; // 주워 읽는 쪽지의 위치
+export const notes = season.notes; // 주워 읽는 쪽지들
 
 const sphere = (r) => new THREE.SphereGeometry(r, 12, 8);
 const cylinder = (top, bottom, height, sides = 12) => new THREE.CylinderGeometry(top, bottom, height, sides);
