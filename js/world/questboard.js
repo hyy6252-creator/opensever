@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { canvasTexture } from './tree.js';
 
-const AT = { x: 4.6, z: 4.6 };
+const AT = { x: 3.8, z: 8.9 }; // 트리를 가리지 않게 앞쪽 길 옆
 const SIZE = 1.3; // 팻말 크기
 const W = 960;
 const H = 640;

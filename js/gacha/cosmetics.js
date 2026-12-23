@@ -1324,25 +1324,14 @@ Object.assign(COSMETICS, {
       d.put(arm, new THREE.CylinderGeometry(0.092, 0.082, 0.17, 16), 0xff8a3d, 0, -0.41, 0);
     });
   }),
-  '바나나 탈': { ...WEAR({ top: 2, outer: 0, hat: 3, bottom: 0 }, (d) => {
+  '바나나 탈': { ...WEAR({ top: 0, outer: 0, hat: 3, bottom: 0 }, (d) => {
     const yellow = mat(0xffd83a, { roughness: 0.45, emissive: 0x3a2c00 });
     const cream = mat(0xfff3bd, { roughness: 0.6, emissive: 0x3a3418 });
     const brown = 0x7a5324;
     paintBoth(d, 0xffd83a);
     d.paint('pants', 0xffd83a);
-    // 통통한 몸통
-    d.put(d.body, new THREE.LatheGeometry([[0, 0.66], [0.2, 0.68], [0.31, 0.8], [0.34, 1.0], [0.31, 1.2], [0.23, 1.38], [0.14, 1.45]].map(([r, y]) => new THREE.Vector2(r, y)), 32), yellow, 0, 0, 0).scale.z = 0.88;
-    // 벗겨져 바깥으로 말린 껍질 네 장: 겉은 노랑, 안은 크림색
-    for (const a of [0.78, 2.36, 3.93, 5.5]) {
-      const peel = d.group(d.body, Math.sin(a) * 0.24, 1.04, Math.cos(a) * 0.21);
-      peel.rotation.y = a;
-      const curve = [[0, 0.14, 0], [0, -0.12, 0.19], [0, -0.21, 0.4], [0, -0.05, 0.57]];
-      d.put(peel, strand(curve, 0.17, 0.4), yellow, 0, 0, 0).scale.x = 1.25;
-      d.put(peel, strand(curve.map(([x, y, z]) => [x, y + 0.085, z - 0.02]), 0.125, 0.4), cream, 0, 0, 0).scale.x = 1.3;
-      d.put(peel, ball(0.04), brown, 0, -0.05, 0.57);
-    }
     // 동그랗고 두툼한 후드와 굽은 꼭지
-    plushHood(d, yellow, cream);
+    plushHood(d, yellow, cream, false, false);
     d.put(d.head, tube([[0, 2.34, -0.04], [0.01, 2.54, -0.05], [0.09, 2.66, -0.05], [0.19, 2.69, -0.05]], 0.095), yellow);
     d.put(d.head, ball(0.1), brown, 0.2, 2.69, -0.05).scale.set(0.8, 1, 1);
     for (const s of [-1, 1]) {
@@ -1352,6 +1341,7 @@ Object.assign(COSMETICS, {
     }
     d.put(d.head, ring(0.045, 0.009, Math.PI), brown, 0, 2.32, 0.37).rotation.z = Math.PI;
     d.arms.forEach((arm) => {
+      d.put(arm, new THREE.CylinderGeometry(0.075, 0.07, 0.3, 16), yellow, 0, -0.32, 0); // 긴 소매
       d.put(arm, ball(0.12), yellow, 0, -0.52, 0);
       d.put(arm, ring(0.09, 0.028), cream, 0, -0.43, 0).rotation.x = Math.PI / 2;
     });
@@ -1451,7 +1441,7 @@ const headphones = (d, color, glowing) => {
 // 두툼한 동물 모자: 동그랗게 뚫린 얼굴 자리에 도톰한 테를 두르고, 턱 밑에 방울을 늘어뜨린다
 const plush = (add) => headwear(add, { view: { turn: 0.35, height: 2.08, distance: 4 } });
 const tall = (add) => headwear(add, { view: { turn: 0.35, height: 2.25, distance: 4.7 } });
-const plushHood = (d, color, trim, fluffy = false) => {
+const plushHood = (d, color, trim, fluffy = false, strings = true) => {
   const radius = 0.55;
   const open = 0.79; // 얼굴 자리의 크기
   const rim = radius * Math.sin(open);
@@ -1465,7 +1455,7 @@ const plushHood = (d, color, trim, fluffy = false) => {
       d.put(d.head, ball(0.044 + (i % 3) * 0.007), trim, Math.sin(a) * out, 1.87 + Math.cos(a) * out, depth + Math.cos(i * 3.7) * 0.026);
     }
   }
-  for (const s of [-1, 1]) {
+  for (const s of strings ? [-1, 1] : []) {
     d.put(d.body, tube([[s * 0.09, 1.43, 0.24], [s * 0.11, 1.32, d.front(1.32) + 0.04], [s * 0.1, 1.22, d.front(1.22) + 0.05]], 0.014), trim);
     d.put(d.body, ball(0.06), trim, s * 0.1, 1.18, d.front(1.18) + 0.055);
   }
