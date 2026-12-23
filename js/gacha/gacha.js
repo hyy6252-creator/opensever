@@ -60,6 +60,11 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
   saved.worn = Object.fromEntries(Object.values(saved.worn).map(renamed).map((name) => [slotOf(name), name]));
   const today = () => new Date().toLocaleDateString('sv'); // 2026-12-23 꼴
   const keep = () => localStorage.setItem(KEY, JSON.stringify(saved));
+  // 다른 탭에서 저장하면 바로 따라간다. 안 그러면 오래 열어 둔 탭이 코인과 기록을 덮어쓴다
+  addEventListener('storage', (e) => {
+    if (e.key !== KEY || !e.newValue) return;
+    saved = { worn: {}, ...JSON.parse(e.newValue) };
+  });
   // 로컬에서 시험할 때만: 주소 뒤에 ?reset=quest 를 붙이면 찾은 비밀을 처음으로 돌린다 (코인·아이템은 그대로)
   if (['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).get('reset') === 'quest') {
     delete saved.found;
