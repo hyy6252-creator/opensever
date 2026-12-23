@@ -2650,6 +2650,141 @@ COSMETICS['두둥 후광'].add = (d) => {
   });
 };
 
+// ───── 전설 더 꾸미기: 원래 모양 위에 장식을 얹는다 ─────
+function deluxe(name, extra, view) {
+  const item = COSMETICS[name];
+  const plain = item.add;
+  item.add = (d) => { plain?.(d); extra(d); };
+  item.still = false;
+  if (view) item.view = view;
+}
+const orbit = (d, parent, geometry, material, count, y, radius, speed = 0.7, bob = 0.05) => d.swarm(parent, geometry, material, count, (t, i, one) => {
+  const a = (i / count) * TAU + t * speed;
+  one.position.set(Math.sin(a) * radius, y + Math.sin(t * 2 + i * 1.9) * bob, Math.cos(a) * radius);
+  one.rotation.set(0, a, t * 0.8 + i);
+});
+
+// 금빛 초승달 관, 진주 가닥, 머리 뒤의 빛 고리
+deluxe('여신 웨이브', (d) => {
+  const gold = glow(0xffd76a);
+  const pearl = mat(0xfff6fa, { roughness: 0.2, emissive: 0x665a66 });
+  d.put(d.head, tube([[-0.4, 2.1, 0.17], [-0.24, 2.17, 0.35], [0, 2.2, 0.42], [0.24, 2.17, 0.35], [0.4, 2.1, 0.17]], 0.016), gold);
+  d.put(d.head, new THREE.TorusGeometry(0.085, 0.02, 8, 28, Math.PI * 1.25).rotateZ(-Math.PI * 1.125), gold, 0, 2.3, 0.4);
+  d.put(d.head, new THREE.OctahedronGeometry(0.04), glow(0x8fe8ff), 0, 2.3, 0.42).scale.y = 1.4;
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 4; i++) d.put(d.head, starShape(0.07 - i * 0.009), gold, s * (0.2 + i * 0.065), 2.26 - i * 0.035 + (i === 1 ? 0.05 : 0), 0.38 - i * 0.055);
+    for (let i = 0; i < 9; i++) d.put(d.head, ball(i === 8 ? 0.038 : 0.022), i === 8 ? gold : pearl, s * (0.43 + Math.sin(i * 0.5) * 0.025), 2.06 - i * 0.075, 0.2);
+    // 귀 뒤에서 펼쳐지는 빛 깃
+    for (let i = 0; i < 4; i++) {
+      const feather = d.put(d.head, ball(0.08), mat(0xfff1c0, { emissive: 0xffd76a, emissiveIntensity: 0.55 }), s * (0.52 + i * 0.035), 2.2 - i * 0.085, -0.03);
+      feather.scale.set(1.9 - i * 0.28, 0.33, 0.22);
+      feather.rotation.z = s * (0.75 - i * 0.28);
+    }
+  }
+  const ringOfLight = d.put(d.head, ring(0.66, 0.018), light(0xffd76a, 0.9), 0, 1.98, -0.34);
+  d.put(d.head, ring(0.76, 0.007), light(0xffffff, 0.6), 0, 1.98, -0.34);
+  d.halo(d.head, 0xffc85a, 2, 0, 1.95, -0.62, 0.55);
+  orbit(d, d.head, starShape(0.055), gold, 6, 1.9, 0.68, 0.6, 0.12);
+  d.tick((t) => ringOfLight.scale.setScalar(1 + Math.sin(t * 2) * 0.025));
+}, { turn: 0.3, height: 1.92, distance: 4.1 });
+
+// 오로라 망토, 금빛 견장, 발밑의 빛 띠
+deluxe('오로라 턱시도', (d) => {
+  drapedCape(d, 0x5a3fd0, 0x2fd8c8, 0xffd76a);
+  const gold = glow(0xffd76a);
+  for (const s of [-1, 1]) {
+    d.put(d.body, ball(0.085), gold, s * 0.24, 1.37, 0.01).scale.set(1.2, 0.45, 1);
+    for (let i = 0; i < 5; i++) d.put(d.body, ball(0.018), gold, s * (0.19 + i * 0.03), 1.31, 0.075 - i * 0.006).scale.y = 2.4;
+  }
+  d.put(d.body, new THREE.OctahedronGeometry(0.052), glow(0x7ffff0), 0, 1.33, d.front(1.33) + 0.05).scale.y = 1.3;
+  const bands = [[0x5fe8c8, 0.62, 0.05], [0x8a5cff, 0.76, 0.14], [0xff8fe0, 0.9, 0.04]].map(([color, r, y]) => {
+    const band = d.put(d.figure, ring(r, 0.012), light(color, 0.85), 0, y, 0);
+    band.rotation.x = Math.PI / 2;
+    return band;
+  });
+  orbit(d, d.figure, starShape(0.07), gold, 7, 1.05, 0.7, 0.8, 0.22);
+  d.halo(d.body, 0x2fd8c8, 1.9, 0, 0.75, -0.4, 0.4);
+  d.tick((t) => bands.forEach((band, i) => band.scale.setScalar(1 + Math.sin(t * 2.2 - i * 1.3) * 0.05)));
+}, { turn: 0.45, height: 1.05, distance: 5 });
+
+// 커다란 로켓, 날개 지느러미, 길게 뿜는 불꽃과 연기
+deluxe('로켓 부츠', (d) => {
+  const red = mat(0xe5484d, { roughness: 0.3, emissive: 0x3a0a0c });
+  const white = mat(0xf7f8fc, { roughness: 0.3, emissive: 0x333338 });
+  const flames = [];
+  d.legs.forEach((leg, i) => {
+    const s = i ? 1 : -1;
+    const x = s * 0.2;
+    d.put(leg, new THREE.CylinderGeometry(0.08, 0.095, 0.3, 16), white, x, -0.43, -0.08);
+    d.put(leg, new THREE.ConeGeometry(0.082, 0.15, 16), red, x, -0.205, -0.08);
+    d.put(leg, ring(0.09, 0.018), glow(0xffd76a), x, -0.52, -0.08).rotation.x = Math.PI / 2;
+    d.put(leg, ball(0.038), glow(0x6fe8ff), x, -0.39, 0.008);
+    d.put(leg, box(0.11, 0.13, 0.022), red, x + s * 0.105, -0.53, -0.08).rotation.z = s * -0.55;
+    for (const [r, long, color] of [[0.085, 0.36, 0xff5a1f], [0.055, 0.27, 0xffa51f], [0.03, 0.18, 0xfff2a0]]) {
+      const flame = d.put(leg, new THREE.ConeGeometry(r, long, 14).rotateX(Math.PI).translate(0, -long / 2, 0), light(color, 0.9), x, -0.57, -0.08);
+      flames.push(flame);
+    }
+    d.halo(leg, 0xff8a1f, 0.75, x, -0.66, -0.08, 0.85);
+    d.sparkles(leg, 10, [0xffd23f, 0xff6a1f, 0xffffff], 0.11, (t, n, k) => [x + Math.sin(n * 2.4) * k * 0.2, -0.6 - k * 0.16, -0.08 - k * 0.3 + Math.cos(n * 3.1) * 0.05]);
+  });
+  const pad = d.put(d.figure, ring(0.5, 0.016), light(0xff9a1f, 0.8), 0, 0.03, 0);
+  pad.rotation.x = Math.PI / 2;
+  d.tick((t) => {
+    flames.forEach((flame, i) => flame.scale.set(1, 0.85 + 0.3 * Math.abs(Math.sin(t * 17 + i * 2.1)), 1));
+    pad.scale.setScalar(1 + ((t * 0.9) % 1) * 0.25);
+  });
+}, { turn: 0.8, height: 0.3, distance: 2.8 });
+
+// 황금 공룡: 작은 날개, 꼬리, 금관
+deluxe('공룡 모자', (d) => {
+  const green = mat(0x63c46a, { roughness: 0.6 });
+  const orange = mat(0xffb340, { emissive: 0xff8a1f, emissiveIntensity: 0.35 });
+  const gold = glow(0xffd23f);
+  const skin = mat(0x8fe0b0, { emissive: 0x2a8a5a, emissiveIntensity: 0.4, side: THREE.DoubleSide });
+  const wings = [-1, 1].map((s) => {
+    const wing = d.group(d.body, s * 0.1, 1.2, -0.24);
+    d.put(wing, shape([[0, 0], [s * 0.3, 0.38], [s * 0.72, 0.46], [s * 0.58, 0.2], [s * 0.66, 0.04], [s * 0.42, 0.06], [s * 0.38, -0.14], [s * 0.18, -0.03]]), skin);
+    d.put(wing, tube([[0, 0, 0.02], [s * 0.3, 0.38, 0.02], [s * 0.72, 0.46, 0.02]], 0.028), green);
+    d.put(wing, ball(0.04), orange, s * 0.72, 0.46, 0.02);
+    return wing;
+  });
+  const tail = d.group(d.body, 0, 0.82, -0.2);
+  d.put(tail, tube([[0, 0, 0], [0, -0.2, -0.24], [0.12, -0.3, -0.46], [0.34, -0.24, -0.58]], 0.085), green);
+  d.put(tail, ball(0.085), green, 0.34, -0.24, -0.58);
+  for (const [x, y, z, r] of [[0, 0, -0.15, 0.08], [0.02, -0.13, -0.36, 0.07], [0.17, -0.2, -0.53, 0.06]]) d.put(tail, new THREE.ConeGeometry(r * 0.7, r * 1.6, 10), orange, x, y + r * 0.6, z);
+  // 앞머리에 씌운 작은 금관
+  const crown = d.group(d.head, 0, 2.54, 0.02);
+  crown.scale.setScalar(1.35);
+  d.put(crown, new THREE.CylinderGeometry(0.11, 0.1, 0.06, 18, 1, true), mat(0xffd23f, { metalness: 0.6, roughness: 0.25, emissive: 0x5a3c00, side: THREE.DoubleSide }));
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * TAU;
+    d.put(crown, new THREE.ConeGeometry(0.032, 0.09, 10), gold, Math.sin(a) * 0.105, 0.07, Math.cos(a) * 0.105);
+    d.put(crown, ball(0.018), glow(i % 2 ? 0x7fe0ff : 0xff6f9a), Math.sin(a) * 0.105, 0.125, Math.cos(a) * 0.105);
+  }
+  orbit(d, d.head, starShape(0.065), gold, 5, 1.9, 0.76, 0.8, 0.16);
+  d.halo(d.body, 0x7dffb0, 1.9, 0, 1.35, -0.55, 0.4);
+  d.tick((t) => {
+    wings.forEach((wing, i) => { wing.rotation.y = (i ? -1 : 1) * 0.18 * Math.sin(t * 2.4); });
+    tail.rotation.y = Math.sin(t * 1.6) * 0.22;
+    crown.position.y = 2.54 + Math.sin(t * 2) * 0.015;
+  });
+}, { turn: 0.55, height: 1.75, distance: 5.2 });
+
+// 달토끼: 초승달, 작은 날개, 솜꼬리, 별
+deluxe('토끼 귀 모자', (d) => {
+  const gold = glow(0xffd76a);
+  const cotton = mat(0xfffaf4, { emissive: 0x555058 });
+  breathe(d, featherWings(d, (u, layer) => [0xffd9ec, 0xfff0f7, 0xffffff][layer], { size: 0.62 }), 0.16);
+  d.put(d.head, new THREE.TorusGeometry(0.13, 0.038, 10, 30, Math.PI * 1.3).rotateZ(Math.PI * 0.35), gold, -0.38, 2.38, 0.24);
+  d.put(d.head, starShape(0.06), gold, -0.35, 2.4, 0.3);
+  d.put(d.body, ball(0.15), cotton, 0, 0.84, -0.27);
+  for (let i = 0; i < 9; i++) d.put(d.body, ball(0.065), cotton, Math.sin(i * 2.4) * 0.1, 0.84 + Math.cos(i * 2.4) * 0.1, -0.31);
+  d.put(d.body, starShape(0.085), gold, 0, 1.3, d.front(1.3) + 0.075);
+  orbit(d, d.head, starShape(0.06), gold, 4, 2.3, 0.78, 0.7, 0.2);
+  orbit(d, d.head, heartShape(0.06), glow(0xff9fc4), 3, 1.75, 0.74, -0.6, 0.14);
+  d.halo(d.head, 0xffb8dc, 2.1, 0, 2.05, -0.6, 0.42);
+}, { turn: 0.45, height: 1.8, distance: 5.4 });
+
 for (const [name, item] of Object.entries(COSMETICS)) item.name = name;
 
 // 캐릭터에 아이템을 입힌다. 돌려받은 도구의 run(time) 으로 움직이고 clear() 로 벗긴다
