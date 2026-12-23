@@ -94,6 +94,7 @@ export async function startNet(game) {
     let lastSent = '';
     let oldRules = false; // 규칙에 extra 가 아직 없으면 빼고 보낸다
     let noWear = false; // 규칙에 wear 가 아직 없으면 빼고 보낸다
+    let noPet = false; // 규칙에 pet 이 아직 없으면 빼고 보낸다
 
     // 로컬은 혼자 시험하는 곳: 다른 사람을 받지 않고, 내 위치와 채팅도 올리지 않는다
     const local = ['localhost', '127.0.0.1'].includes(location.hostname);
@@ -134,14 +135,20 @@ export async function startNet(game) {
 
     const send = (force) => {
       if (!connected) return;
-      const { x, z, r, color, extra, wear } = game.getState();
+      const { x, z, r, color, extra, wear, pet } = game.getState();
       const state = { name, color, x: +x.toFixed(2), z: +z.toFixed(2), r: +r.toFixed(2) };
       if (!oldRules) state.extra = extra;
       if (wear && !noWear) state.wear = wear;
+      if (pet && !noPet) state.pet = pet;
       const json = JSON.stringify(state);
       if (!force && json === lastSent) return;
       lastSent = json;
       dbApi.set(myRef, state).catch((e) => {
+        if (state.pet !== undefined) {
+          console.warn('작은 고래 전송 실패. 데이터베이스 규칙을 게시해 주세요.', e);
+          noPet = true;
+          return send(true);
+        }
         if (state.wear !== undefined) {
           console.warn('뽑기 아이템 전송 실패. 데이터베이스 규칙을 게시해 주세요.', e);
           noWear = true;

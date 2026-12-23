@@ -222,7 +222,25 @@ export function createWhale({ scene, focus, release }) {
       object.remove(object.children[whale.children.indexOf(aura)]);
       object.visible = true;
       object.scale.setScalar(size);
-      return { object, tail: object.children[whale.children.indexOf(tail)] };
+      const tailFin = object.children[whale.children.indexOf(tail)];
+      const goal = new THREE.Vector3();
+      const last = new THREE.Vector3();
+      return {
+        object,
+        tail: tailFin,
+        // 주인의 뒤를 살짝 떠서 따라간다
+        follow(owner, time, dt) {
+          const { x, z } = owner.position;
+          const r = owner.rotation.y;
+          goal.set(x - Math.sin(r) * 1.6 + Math.cos(r) * 0.9, 2.1 + Math.sin(time * 1.8) * 0.25, z - Math.cos(r) * 1.6 - Math.sin(r) * 0.9);
+          last.copy(object.position);
+          object.position.lerp(goal, 1 - Math.exp(-2.2 * dt));
+          const dx = object.position.x - last.x;
+          const dz = object.position.z - last.z;
+          object.rotation.set(0, Math.hypot(dx, dz) > 0.004 ? Math.atan2(dx, dz) : object.rotation.y, 0);
+          tailFin.rotation.x = Math.sin(time * 5) * 0.35;
+        },
+      };
     },
     play(next_ = {}) {
       if (start !== null) return;

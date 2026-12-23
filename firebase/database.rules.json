@@ -12,6 +12,7 @@
         "color": { ".validate": "newData.isNumber()" },
         "extra": { ".validate": "newData.isNumber()" },
         "wear": { ".validate": "newData.isNumber()" },
+        "pet": { ".validate": "newData.val() === 1" },
         "$other": { ".validate": false }
       }
     },

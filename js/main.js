@@ -542,6 +542,7 @@ function setRemotePlayers(players) {
     clearBubble(remote);
     remote.costume?.clear();
     scene.remove(remote.root);
+    if (remote.pet) scene.remove(remote.pet.object);
     remote.tag.material.map.dispose();
     remote.tag.material.dispose();
     remotes.delete(id);
@@ -566,6 +567,7 @@ function setRemotePlayers(players) {
       dress({ character: remote, look, code, applyLook, surface });
     }
     remote.sitting = sitting;
+    remote.hasPet = data.pet === 1; // 작은 고래를 데리고 다닌다
     remote.name = data.name;
     remote.color = OPTIONS.shirt.values[look.shirt];
     if (remote.jumps !== jumps) {
@@ -1122,6 +1124,19 @@ renderer.setAnimationLoop((now) => {
   vault.update(clock.elapsedTime);
   if (!vault.active) whale?.update(clock.elapsedTime, dt);
   whaleQuest?.update(clock.elapsedTime, dt);
+  // 다른 사람의 작은 고래
+  if (whale) {
+    for (const remote of remotes.values()) {
+      if (remote.hasPet && !remote.pet) {
+        remote.pet = whale.makeBaby(0.2);
+        remote.pet.object.position.copy(remote.root.position).y = 2.1;
+        scene.add(remote.pet.object);
+      }
+      if (!remote.pet) continue;
+      remote.pet.object.visible = remote.hasPet;
+      remote.pet.follow(remote.root, clock.elapsedTime, dt);
+    }
+  }
   animatePlaza(clock.elapsedTime);
   // 뽑기 아이템의 움직임은 두 화면에 한 번, 가까운 캐릭터만. 화면을 축소하면 이펙트와 움직임을 끈다
   const far = controls.getDistance() > FAR_VIEW;
@@ -1169,6 +1184,7 @@ startNet({
     color: pack(myLook, jumpCount, me.sitting), // 아바타, 점프 횟수, 앉기
     extra: packExtra(shownLook()) + gacha.code()[1] * WEAR_UNIT, // 얼굴, 아우터, 신발, 소품 + 뽑기 표정·수염·피부
     wear: gacha.code()[0], // 뽑기에서 입은 것
+    pet: gacha.whale()?.stage === 5 ? 1 : 0, // 작은 고래
   }),
   setRemotePlayers,
   say,
