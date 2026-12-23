@@ -13,6 +13,7 @@ import { createAurora, byTheFire } from './world/aurora.js';
 import { buildPlaza, PLAZA_HALF, SEAT_HEIGHT, palette, notes } from './world/plaza.js';
 import { createSecrets } from './world/secrets.js';
 import { createQuestBoard } from './world/questboard.js';
+import { createDaily } from './world/daily.js';
 import { OPTIONS, NO_TOP, NO_BOTTOM, pack, packExtra, unpack, loadLook } from './avatar/avatar.js';
 import { setupAvatarEditor } from './avatar/avatar-editor.js';
 import { TORSO, outline, buildClothes, garment, surface } from './avatar/clothes.js';
@@ -758,12 +759,18 @@ function redress() {
 const SNACK_MS = 25000;
 let snack = null; // 장터에서 받아 잠깐 들고 있는 간식
 let snackTimer;
-let pendingSnack = null; // 가게까지 걸어가는 중
+let pendingUse = null; // 가게나 소품까지 걸어가는 중: { x, z, run }
 function shownLook() {
   return snack ? { ...myLook, item: snack } : myLook;
 }
+// 가까우면 바로, 멀면 앞까지 걸어가서 한다
+function useAt(x, z, run) {
+  pendingSeat = null;
+  if (Math.hypot(x - player.position.x, z - player.position.z) < 1.6) return run();
+  walkTo(x, z);
+  pendingUse = { x, z, run };
+}
 function eatSnack(item) {
-  pendingSnack = null;
   snack = item;
   clearTimeout(snackTimer);
   snackTimer = setTimeout(() => { snack = null; redress(); }, SNACK_MS);
@@ -799,7 +806,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   // 드래그(시점 회전)는 클릭으로 보지 않는다
   if (!pressed || Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 6) return;
   const machine = machineAt(e);
-  pendingSnack = null;
+  pendingUse = null;
   if (machine?.userData.quest) { // 퀘스트 팻말: 바로 펼쳐 본다
     questBoard.open();
     return;
@@ -812,12 +819,12 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   }
   if (machine?.userData.snack !== undefined) { // 장터 가게: 앞까지 가서 받는다
     const { snack: item, x, z } = machine.userData;
-    pendingSeat = null;
-    if (Math.hypot(x - player.position.x, z - player.position.z) < 1.6) eatSnack(item);
-    else {
-      walkTo(x, z);
-      pendingSnack = { item, x, z };
-    }
+    useAt(x, z, () => eatSnack(item));
+    return;
+  }
+  if (machine?.userData.daily) { // 광장의 소품: 앞까지 가서 살펴본다
+    const { daily: key, x, z } = machine.userData;
+    useAt(x, z, () => daily.use(key));
     return;
   }
   if (machine) {
@@ -905,10 +912,10 @@ function update(dt) {
     if (Math.hypot(pendingSeat.x - player.position.x, pendingSeat.z - player.position.z) < 3.5) sitOn(pendingSeat);
     pendingSeat = null;
   }
-  if (f || s) pendingSeat = pendingSnack = null;
-  if (pendingSnack && !target) {
-    if (Math.hypot(pendingSnack.x - player.position.x, pendingSnack.z - player.position.z) < 1.8) eatSnack(pendingSnack.item);
-    pendingSnack = null;
+  if (f || s) pendingSeat = pendingUse = null;
+  if (pendingUse && !target) {
+    if (Math.hypot(pendingUse.x - player.position.x, pendingUse.z - player.position.z) < 1.8) pendingUse.run();
+    pendingUse = null;
   }
 
   move.set(0, 0, 0);
@@ -1004,6 +1011,10 @@ function zoneLabel(text, x, y, z) {
 const zoneLabels = [];
 const { seats, seatObjects, clickables, movers, animate: animatePlaza } = buildPlaza({ scene, mesh, box, circles, rects, label: zoneLabel });
 const questBoard = createQuestBoard({ scene, circles, clickables, has: (key) => gacha.has(key) });
+const daily = createDaily({
+  scene, circles, clickables,
+  collect: (key) => gacha.daily(key), toast: (text, ms) => gacha.toast(text, ms),
+});
 
 const drawMinimap = createMinimap({ half: HALF, plaza: PLAZA_HALF, circles, rects });
 const clock = new THREE.Clock();
@@ -1048,6 +1059,7 @@ renderer.setAnimationLoop((now) => {
   if (auroraUp && !paused && gacha.reward('aurora', 5)) gacha.toast('✨ 오로라를 발견했어요! · 첫 발견 코인 +5', 3200);
   secrets.update(clock.elapsedTime);
   questBoard.update();
+  daily.update(clock.elapsedTime);
   renderer.render(scene, camera);
   if (frame++ % 4 === 0) { // 미니맵은 가끔만 그려도 된다
     drawMinimap({

@@ -52,13 +52,22 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
     const old = JSON.parse(localStorage.getItem(KEY));
     if (old && Number.isFinite(old.coins) && Array.isArray(old.owned)) saved = old;
   } catch { /* 처음부터 */ }
-  saved.coins = Math.min(saved.coins, 99); // 100코인씩 쓰던 때의 잔액은 줄인다
+  saved.coins = Math.min(saved.coins, 999); // 100코인씩 쓰던 때의 잔액은 줄인다
   saved.worn ??= {}; // 분류 번호: 입은 아이템 이름
   const renamed = (name) => RENAMED[name] ?? name;
   saved.owned = saved.owned.map(renamed);
   // 분류별로 저장하던 것을 칸별로 옮긴다
   saved.worn = Object.fromEntries(Object.values(saved.worn).map(renamed).map((name) => [slotOf(name), name]));
+  const today = () => new Date().toLocaleDateString('sv'); // 2026-12-23 꼴
   const keep = () => localStorage.setItem(KEY, JSON.stringify(saved));
+  // 로컬에서 시험할 때만: 주소 뒤에 ?reset=quest 를 붙이면 찾은 비밀을 처음으로 돌린다 (코인·아이템은 그대로)
+  if (['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).get('reset') === 'quest') {
+    delete saved.found;
+    delete saved.daily;
+    saved.worn = Object.fromEntries(Object.entries(saved.worn).filter(([, name]) => name !== '황금 붕어빵'));
+    keep();
+    history.replaceState(null, '', location.pathname); // 새로고침할 때 또 지우지 않게
+  }
 
   const dialog = $('gacha');
   let toastTimer;
@@ -553,6 +562,15 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
       if (saved.found.includes(key)) return false;
       saved.found.push(key);
       saved.coins += coins;
+      keep();
+      return true;
+    },
+    // 하루에 한 번 받는 코인. 날짜는 내 컴퓨터 기준
+    daily(key) {
+      if (saved.daily?.day !== today()) saved.daily = { day: today(), got: [] };
+      if (saved.daily.got.includes(key)) return false;
+      saved.daily.got.push(key);
+      saved.coins += 1;
       keep();
       return true;
     },
