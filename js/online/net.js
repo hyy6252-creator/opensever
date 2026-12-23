@@ -10,6 +10,7 @@ const $ = (id) => document.getElementById(id);
 export async function startNet(game) {
   if (!firebaseConfig?.databaseURL) {
     $('status').textContent = '혼자 놀기 모드 (Firebase 설정 전)';
+    game.ready();
     return;
   }
 
@@ -37,6 +38,7 @@ export async function startNet(game) {
     console.error(e);
     overlay.hidden = false;
     error.textContent = 'Firebase를 불러오지 못했어요. 설정값과 인터넷 연결을 확인해 주세요.';
+    game.ready();
     return;
   }
 
@@ -47,7 +49,10 @@ export async function startNet(game) {
 
   // 이미 로그인한 상태면 로그인 화면 없이 바로 들어간다
   if (auth.currentUser) join(auth.currentUser.uid);
-  else overlay.hidden = false;
+  else {
+    overlay.hidden = false;
+    game.ready();
+  }
 
   button.addEventListener('click', async () => {
     error.textContent = '';
@@ -74,11 +79,13 @@ export async function startNet(game) {
     game.setUser(uid);
     // 아바타는 내 계정에도 저장해서 다른 기기에서 로그인해도 같은 모습이 나온다
     const lookRef = dbApi.ref(db, `looks/${uid}`);
-    game.connectAccount({
+    const restored = game.connectAccount({
       load: async () => (await dbApi.get(lookRef)).val(),
       save: (code, extra) => dbApi.set(lookRef, { color: code, extra })
         .catch(() => dbApi.set(lookRef, code)), // 예전 규칙은 숫자 하나만 받는다
     });
+    // 저장해 둔 아바타를 입힌 뒤에 보여준다. 늦으면 4초만 기다린다
+    Promise.race([restored, new Promise((r) => setTimeout(r, 4000))]).finally(() => game.ready());
     overlay.hidden = true;
 
     const playersRef = dbApi.ref(db, 'players');

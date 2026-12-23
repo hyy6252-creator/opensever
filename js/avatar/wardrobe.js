@@ -18,7 +18,7 @@ export const HEAD_Y = 1.84;
 const RADIUS = 0.445;
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 
-function shade(geometry, brightness) {
+export function shade(geometry, brightness) {
   const position = geometry.attributes.position;
   const colors = new Float32Array(position.count * 3);
   for (let i = 0; i < position.count; i++) {
@@ -29,7 +29,7 @@ function shade(geometry, brightness) {
 }
 
 // 정수리 아래에 둥근 윤기 띠가 돌고, 끝으로 갈수록 살짝 짙어진다
-const gloss = (x, y, z) => {
+export const gloss = (x, y, z) => {
   const around = Math.atan2(x, z);
   const ring = Math.exp(-(((y - 0.24 - 0.012 * Math.sin(around * 17)) / 0.045) ** 2));
   return 0.94 + 0.05 * Math.sin(around * 29 + y * 4) + 0.5 * ring + clamp(y, -0.6, 0) * 0.3;
@@ -37,7 +37,7 @@ const gloss = (x, y, z) => {
 
 // 머리를 감싸 흘러내리는 매끈한 한 장. 각도 0 은 얼굴 쪽이다
 // hem(각도): 그 방향에서 머리카락이 끝나는 높이
-function drape({ hem, flare = 0, tuck = 0.1, volume = () => 1 }) {
+export function drape({ hem, flare = 0, tuck = 0.1, volume = () => 1 }) {
   const columns = 112;
   const rows = 36;
   const positions = [];
@@ -85,19 +85,19 @@ function drape({ hem, flare = 0, tuck = 0.1, volume = () => 1 }) {
 }
 
 // 얼굴 쪽은 앞머리 높이, 옆과 뒤는 기장을 따르는 끝선
-const cut = ({ bangs, side, back, face = 0.95, tips = 0.02 }) => (around) => {
+export const cut = ({ bangs, side, back, face = 0.95, tips = 0.02 }) => (around) => {
   const turn = Math.abs(around);
   const length = lerp(side, back, smoothstep(turn, 1.4, 2.4)) - tips * Math.abs(Math.sin(around * 9));
   return lerp(bangs(around), length, smoothstep(turn, face, face + 0.3));
 };
 // 긴 머리는 귀를 덮도록 귀 둘레만 살짝 부풀린다
-const overEars = (around, y) => 1 + 0.09 * Math.exp(-(((Math.abs(around) - 1.57) / 0.45) ** 2) - ((y + 0.02) / 0.17) ** 2);
-const parted = (around) => 0.29 - 0.18 * Math.min(1, Math.abs(around)) ** 1.6; // 가운데 가르마
-const swept = (around) => 0.2 + 0.1 * clamp(around, -1, 1) - 0.025 * Math.abs(Math.sin(around * 7)); // 옆으로 넘긴 앞머리
-const straight = (around) => 0.15 + 0.03 * Math.abs(around) - 0.018 * Math.abs(Math.sin(around * 11)); // 일자 앞머리
+export const overEars = (around, y) => 1 + 0.09 * Math.exp(-(((Math.abs(around) - 1.57) / 0.45) ** 2) - ((y + 0.02) / 0.17) ** 2);
+export const parted = (around) => 0.29 - 0.18 * Math.min(1, Math.abs(around)) ** 1.6; // 가운데 가르마
+export const swept = (around) => 0.2 + 0.1 * clamp(around, -1, 1) - 0.025 * Math.abs(Math.sin(around * 7)); // 옆으로 넘긴 앞머리
+export const straight = (around) => 0.15 + 0.03 * Math.abs(around) - 0.018 * Math.abs(Math.sin(around * 11)); // 일자 앞머리
 
 // 묶거나 뻗친 머리 한 갈래: 가운데가 부풀고 끝이 뾰족해진다
-function strand(points, thick, belly = 0.5) {
+export function strand(points, thick, belly = 0.5) {
   const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
   const rings = 24;
   const sides = 16;

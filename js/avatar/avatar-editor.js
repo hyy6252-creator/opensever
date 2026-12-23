@@ -16,9 +16,11 @@ const TABS = [
   { name: '장식', keys: ['item'], icon: 'M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2 2-7Z' },
 ];
 // 뽑기 아이템이 들어가는 자리: 기본 항목 → 칸 이름
-const SLOT_OF_KEY = { hair: 'hairStyle', hairColor: 'hairColor', top: 'top', shirt: 'top', outer: 'outer', outerColor: 'outer', bottom: 'bottom', pants: 'bottom', shoes: 'shoes', shoeColor: 'shoes', hat: 'hat', hatColor: 'hat', glasses: 'glasses', neck: 'neck' };
+const SLOT_OF_KEY = { hair: 'hairStyle', hairColor: 'hairColor', top: 'top', shirt: 'top', outer: 'outer', outerColor: 'outer', bottom: 'bottom', pants: 'bottom', shoes: 'shoes', shoeColor: 'shoes', hat: 'hat', hatColor: 'hat', glasses: 'glasses', neck: 'neck', eyes: 'face', mouth: 'beard', skin: 'skin' };
+// 한 칸에 기본 항목이 여럿 걸리면 이 항목 아래에만 뽑기 것을 보여준다
+const SHOWN_UNDER = { hairStyle: 'hair', face: 'eyes', beard: 'mouth' };
 // 기본 항목이 없는 뽑기 칸은 장식 탭 아래에 따로 보여준다
-const EXTRA = [['deco', '꾸밈'], ['effect', '이펙트']];
+const EXTRA = [['deco', '꾸밈'], ['back', '날개·망토'], ['halo', '후광'], ['ring', '발밑 원'], ['trail', '잔상'], ['effect', '이펙트']];
 const NO_HAT = OPTIONS.hat.values.indexOf('없음');
 
 // 그림으로 고르는 항목: 어느 부분을 어떻게 찍을지
@@ -104,7 +106,7 @@ export function setupAvatarEditor({ look, makeCharacter, applyLook, breathe, sur
   const saveButton = document.getElementById('avatar-save');
   let draft = null; // 창에서 고르는 중인 모습. 저장을 눌러야 내 캐릭터(look)에 반영된다
   let worn = {}; // 창에서 고르는 중인 뽑기 아이템 (분류 번호: 이름)
-  const changed = () => Object.keys(look).some((key) => draft[key] !== look[key]) || encodeWear(worn) !== encodeWear(closet.worn());
+  const changed = () => Object.keys(look).some((key) => draft[key] !== look[key]) || String(encodeWear(worn)) !== String(encodeWear(closet.worn()));
   const showPreview = () => dress({ character: studio.preview.model, look: draft, code: encodeWear(worn), applyLook, surface });
 
   function change(values) {
@@ -115,7 +117,8 @@ export function setupAvatarEditor({ look, makeCharacter, applyLook, breathe, sur
 
   function choose(key, index) {
     for (const [slot, name] of Object.entries(worn)) {
-      if (SLOT_OF_KEY[key] === slot || key in COSMETICS[name].set) delete worn[slot];
+      // 수염은 입 아래에 보여줄 뿐이라 입을 바꿔도 남는다
+      if ((SLOT_OF_KEY[key] === slot && slot !== 'beard') || key in COSMETICS[name].set) delete worn[slot];
     }
     change({ [key]: index });
     body.querySelector(`[data-choice="${key}-${index}"]`)?.focus();
@@ -140,7 +143,7 @@ export function setupAvatarEditor({ look, makeCharacter, applyLook, breathe, sur
 
   function drawOptions() {
     resetButton.disabled = saveButton.disabled = !changed();
-    bareButton.disabled = draft.top === NO_TOP && draft.bottom === NO_BOTTOM && draft.shoes === NO_SHOES && draft.hat === NO_HAT && !draft.item && !draft.outer && !draft.glasses && !draft.neck && !encodeWear(worn);
+    bareButton.disabled = draft.top === NO_TOP && draft.bottom === NO_BOTTOM && draft.shoes === NO_SHOES && draft.hat === NO_HAT && !draft.item && !draft.outer && !draft.glasses && !draft.neck && !Object.keys(worn).length;
     const scroll = body.scrollTop;
     body.replaceChildren(...TABS[tab].keys.map((key) => {
       const { label, values, groups } = OPTIONS[key];
@@ -158,7 +161,7 @@ export function setupAvatarEditor({ look, makeCharacter, applyLook, breathe, sur
           const button = document.createElement('button');
           button.type = 'button';
           button.dataset.choice = `${key}-${i}`;
-          button.ariaPressed = String(draft[key] === i && !worn[SLOT_OF_KEY[key]]); // 뽑기 것을 입고 있으면 그쪽이 선택된 것
+          button.ariaPressed = String(draft[key] === i && (key === 'mouth' || !worn[SLOT_OF_KEY[key]])); // 뽑기 것을 입고 있으면 그쪽이 선택된 것
           if (THUMBNAILS[key]) {
             const image = document.createElement('img');
             image.src = thumbnail(key, i);
@@ -191,8 +194,7 @@ export function setupAvatarEditor({ look, makeCharacter, applyLook, breathe, sur
 
   // 그 칸에 맞는 뽑기 아이템을 덧붙인다. 누르면 입고, 다시 누르면 벗는다
   function appendOwned(section, slot, title, key) {
-    // 한 칸에 기본 항목이 둘(모양과 색) 걸리면 모양 쪽에만 보여준다
-    if (key && key !== slot && !(slot === 'hairStyle' && key === 'hair')) return;
+    if (key && key !== (SHOWN_UNDER[slot] ?? slot)) return;
     const items = closet.owned(slot);
     if (!items.length) return;
     if (title) section.append(Object.assign(document.createElement('h4'), { textContent: title }));

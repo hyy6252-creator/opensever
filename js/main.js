@@ -331,6 +331,8 @@ function makeCharacter(look, parent = scene) {
   return character;
 }
 
+const WEAR_UNIT = 2 ** 32; // extra 의 아바타 항목 8개(4비트씩) 위
+
 const IVORY = 0xf6efdc; // 내복 색
 function applyLook(character, look) {
   for (const [kind, meshes] of Object.entries(character.parts)) {
@@ -552,10 +554,12 @@ function setRemotePlayers(players) {
       remotes.set(id, remote);
     }
     // 모습이 바뀔 때만 다시 입힌다 (위치는 초당 여러 번 온다)
-    const shape = `${JSON.stringify(look)}/${data.wear || 0}`;
+    // 뽑기 착용 정보: 첫 숫자는 wear, 둘째는 extra 의 남는 윗자리
+    const code = [data.wear || 0, Math.floor((data.extra || 0) / WEAR_UNIT)];
+    const shape = `${JSON.stringify(look)}/${code}`;
     if (remote.shape !== shape) {
       remote.shape = shape;
-      dress({ character: remote, look, code: data.wear, applyLook, surface });
+      dress({ character: remote, look, code, applyLook, surface });
     }
     remote.sitting = sitting;
     remote.name = data.name;
@@ -965,6 +969,7 @@ const moving = () => renderer.domElement.classList.contains('dragging')
   || target !== null || keys.size > 0 || me.air > 0 || zoomGoal !== null
   || (following && Math.hypot(controls.target.x - player.position.x, controls.target.z - player.position.z) > 0.05)
   || [...remotes.values()].some((r) => r.air > 0 || r.root.position.distanceTo(r.goal) > 0.05);
+const FAR_VIEW = VIEW_DISTANCE + 5; // 처음 화면보다 더 축소한 상태
 let lastFrame = 0;
 let frame = 0;
 renderer.setAnimationLoop((now) => {
@@ -979,11 +984,11 @@ renderer.setAnimationLoop((now) => {
   if (!byNote) noteClosed = false;
   noteCard.hidden = !byNote || noteClosed;
   animatePlaza(clock.elapsedTime);
-  // 뽑기 아이템의 움직임은 두 화면에 한 번, 가까운 캐릭터만
-  if (frame % 2 === 0) {
-    for (const character of [me, ...remotes.values()]) {
-      if (character.root.position.distanceToSquared(me.root.position) < 40 ** 2) character.costume?.run(clock.elapsedTime);
-    }
+  // 뽑기 아이템의 움직임은 두 화면에 한 번, 가까운 캐릭터만. 화면을 축소하면 이펙트와 움직임을 끈다
+  const far = controls.getDistance() > FAR_VIEW;
+  for (const character of [me, ...remotes.values()]) {
+    character.costume?.lod(far);
+    if (!far && frame % 2 === 0 && character.root.position.distanceToSquared(me.root.position) < 40 ** 2) character.costume?.run(clock.elapsedTime);
   }
   aurora(dt, byTheFire([me, ...remotes.values()]));
   renderer.render(scene, camera);
@@ -999,6 +1004,7 @@ renderer.setAnimationLoop((now) => {
 });
 
 watchUpdates();
+intro.step(65, '마을에 불을 켜는 중…');
 
 startNet({
   setPaused: (value) => { paused = value; },
@@ -1014,10 +1020,16 @@ startNet({
     z: player.position.z,
     r: player.rotation.y,
     color: pack(myLook, jumpCount, me.sitting), // 아바타, 점프 횟수, 앉기
-    extra: packExtra(myLook), // 얼굴, 아우터, 신발, 소품
-    wear: gacha.code(), // 뽑기에서 입은 것
+    extra: packExtra(myLook) + gacha.code()[1] * WEAR_UNIT, // 얼굴, 아우터, 신발, 소품 + 뽑기 표정·수염·피부
+    wear: gacha.code()[0], // 뽑기에서 입은 것
   }),
   setRemotePlayers,
   say,
   stopMoving: () => keys.clear(),
+  // 로그인 화면이든 마을이든 보여줄 준비가 되면, 한 번 그려 두고 로딩 화면을 걷는다
+  ready: () => {
+    renderer.render(scene, camera);
+    intro.done();
+    setTimeout(gacha.warm, 1500); // 뽑기 카드 사진을 한가할 때 미리 찍어 둔다
+  },
 });

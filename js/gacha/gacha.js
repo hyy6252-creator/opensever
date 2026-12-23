@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { wear, encodeWear, slotOf, SLOTS } from './cosmetics.js';
+import { wear, encodeWear, slotOf, SLOTS, COSMETICS } from './cosmetics.js';
 
 // 뽑기: 아직 준비 중이라 주인에게만 창이 열린다. 코인과 뽑은 목록은 시험용으로 이 브라우저에만 남는다
 
@@ -15,11 +15,13 @@ export const GRADES = [
 ];
 // 분류마다 [일반, 레어, 에픽, 전설] 후보
 export const CATEGORIES = [
-  { name: '헤어', color: 0xe8688a, items: [['반묶음', '투톤 염색', '곱슬머리', '하늘 브릿지', '머리핀 단발', '리본 포니테일', '방울 양갈래'], ['땋은 왕관머리', '파스텔빛 머리', '벚꽃 머리', '민트빛 머리'], ['은하수빛 머리', '눈꽃빛 머리'], ['오로라빛 머리']] },
-  { name: '옷', color: 0x3d8bd9, items: [['눈꽃 니트', '체크 코트', '털부츠', '초록 목티', '줄무늬 티', '멜빵바지', '노란 우비'], ['산타 옷', '루돌프 잠옷', '케이프', '세일러 옷', '곰돌이 잠옷'], ['눈의 여왕 드레스', '얼음 기사 옷'], ['밤하늘 로브']] },
-  { name: '장식', color: 0x2f8f52, items: [['귀마개', '털모자', '벙어리장갑', '하트 안경', '빨간 리본', '고양이 머리띠', '크로스백'], ['루돌프 머리띠', '눈꽃 목도리', '선물 가방', '꼬마 산타모자', '곰인형'], ['별빛 왕관', '여우 꼬리', '펭귄 친구'], ['오로라 날개', '빛나는 후광']] },
-  { name: '이펙트', color: 0x8d4fd6, items: [['입김', '눈 발자국', '음표', '비눗방울', '반짝반짝', '낙엽'], ['따라다니는 눈송이', '하트', '나비', '색종이'], ['별가루 발자국', '눈보라'], ['얼음꽃 걸음']] },
+  { name: '헤어', color: 0xe8688a, items: [['반묶음', '투톤 염색', '곱슬머리', '하늘 브릿지', '머리핀 단발', '리본 포니테일', '방울 양갈래', '민트', '라벤더', '체리 레드', '애쉬 블루', '피치', '코랄 핑크', '블루 블랙', '애쉬 그레이', '레몬', '에메랄드', '와인', '솜사탕', '노을', '바다', '밀크티', '딸기우유', '버터크림 블론드', '캐시미어 브라운', '코퍼', '딥 틸', '디지털 라벤더', '체리콜라', '로즈 브라운', '아이스 블론드', '모카 무스', '허니 블론드', '세이지 그린', '플럼', '빡빡이', '까까머리', '모범생 바가지 머리'], ['땋은 왕관머리', '파스텔빛 머리', '벚꽃 머리', '민트빛 머리', '아이돌 투블럭', '아이돌 웨이브 장발', '하이 포니테일', '트윈테일', '양갈래 똥머리', '히피펌', '금속 은발', '로즈골드', '샴페인 골드', '메탈 블루', '진주', '오팔', '바코드 머리', '옆머리만 남은 탈모', '뽀글 파마', '뾰족 민머리', '개구쟁이 머리'], ['눈꽃빛 머리', '불꽃 끝', '별빛', '대머리 뿔 머리'], ['여신 웨이브', '은하수빛 머리', '오로라빛 머리', '반짝 대머리', '귤 머리']] },
+  { name: '옷', color: 0x3d8bd9, items: [['눈꽃 니트', '체크 코트', '털부츠', '초록 목티', '줄무늬 티', '멜빵바지', '노란 우비', '딸기우유 후드티', '밤하늘 후드티', '코발트 후드티', '민트초코 맨투맨', '솜사탕 맨투맨', '퍼플레드 맨투맨', '블루베리 니트', '말차라떼 니트', '틸 니트', '체리 셔츠', '복숭아 반팔', '레몬 반팔', '바나나우유 가디건', '머스터드 가디건', '알렉산드라이트 가디건', '네온 바람막이', '하늘 바람막이', '라바 오렌지 바람막이', '라벤더 데님재킷', '블랙 데님재킷', '머스터드 데님재킷', '버건디 블레이저', '크림 블레이저', '세이지 블레이저', '디지털 라벤더 블레이저', '코발트 스니커즈', '라바 오렌지 스니커즈', '세이지 로퍼', '머스터드 부츠', '틸 부츠', '라벤더 구두'], ['산타 옷', '루돌프 잠옷', '케이프', '세일러 옷', '곰돌이 잠옷', '라이더 가죽 재킷', '스타디움 점퍼', '롱 트렌치코트', '금빛 포인트 니트', '와인 턱시도', '블랙 골드 니트', '실버 라이더', '네이비 스타디움 점퍼', '펄 트렌치', '금빛 하이탑', '라이트업 운동화', '근육 프린트 쫄티', '하와이안 셔츠 + 반바지', '고무장갑 앞치마'], ['반짝이 턱시도', '황금 트렌치', '홀로그램 라이더', '날개 운동화', '바나나 탈'], ['눈의 여왕 드레스', '얼음 기사 옷', '밤하늘 로브', '오로라 턱시도', '로켓 부츠']] },
+  { name: '장식', color: 0x2f8f52, items: [['귀마개', '털모자', '벙어리장갑', '빨간 리본', '크로스백', '딸기 비니', '코발트 비니', '민트 볼캡', '체리 볼캡', '딥 틸 볼캡', '병아리 버킷햇', '하늘 버킷햇', '머스터드 버킷햇', '세이지 버킷햇', '라벤더 베레모', '버터 베레모', '빨간 동그란 안경', '라벤더 동그란 안경', '민트 동그란 안경', '골드 사각 안경', '코발트 사각 안경', '핑크 선글라스', '블루 미러 선글라스', '틸 선글라스', '빨간 머플러', '하늘 머플러', '레몬 머플러', '퍼플레드 머플러', '세이지 머플러', '머스터드 머플러', '민트 크로스백', '핑크 크로스백', '코발트 크로스백', '라벤더 크로스백', '버터 크로스백'], ['루돌프 머리띠', '눈꽃 목도리', '선물 가방', '꼬마 산타모자', '곰인형', '하트 안경', '고양이 머리띠', '꽃 화관', '별 선글라스', '은빛 별 선글라스', '보라 하트 안경', '토끼 귀 머리띠', '꼬마 악마 뿔', '새싹 머리핀', '리본 머리띠', '흰 고양이 귀', '해바라기 화관', 'RGB 게이밍 헤드셋', '아잉눈 >_<', '하트눈', '콧물 · 침', '빙글빙글 눈 @_@', '외계인 초록 피부', '청록 피부', '핑크 피부', '새하얀 피부'], ['왕관', '별빛 왕관', '여우 꼬리', '펭귄 친구', '얼음 왕관', '네온 고양이 헤드셋', '사파이어 왕관', '번개 다람쥐 모자', '불꽃 도마뱀 모자', '새싹 개구리 모자', '상어 모자', '산적 수염', '무지개 수염', '빛나는 후광', '눈물 폭포 ㅠㅠ', '도사 수염', '금빛 피부'], ['산타 수염', '오로라 날개', '천체 왕관', '마왕의 뿔', '공룡 모자', '토끼 귀 모자']] },
+  { name: '이펙트', color: 0x8d4fd6, items: [['입김', '눈 발자국', '반짝반짝', '낙엽', '민트 반짝이 원', '핑크 반짝이 원', '하늘 반짝이 원', '보라 반짝이 원', '레몬 반짝이 원', '루비 반짝이 원', '눈꽃 반짝이 원', '새싹 반짝이 원', '한밤 반짝이 원', '사탕 반짝이 원', '코랄 반짝이 원', '벚꽃 잔상', '바다 잔상', '레몬 잔상', '민트 잔상', '보라 잔상', '불꽃 잔상', '눈송이 잔상', '무지개 잔상', '황금 잔상', '사탕 잔상', '은빛 후광', '로즈골드 후광', '민트 후광'], ['네온 후광', '밤하늘 망토', '흑기사 망토', '로열 퍼플 망토', '따라다니는 눈송이', '하트', '나비', '색종이', '음표', '비눗방울', '발밑 반짝이 원', '걸을 때 별 잔상', '꽃잎 흩날림', '공전 구슬', '반딧불', '졸음 Zzz', '머리 위 작은 후광', '히어로 망토', '먹구름', '김 모락모락'], ['별가루 발자국', '박쥐 날개', '오라 기둥', '칼바람 샤샤샥'], ['눈보라', '천사 날개', '얼음 결정 날개', '얼음꽃 걸음', '번개 지지직', '은하 소용돌이', '불사조 날개', '두둥 후광']] },
 ];
+// 등급이 높을수록 착용 모습에 반짝임이 더해진다
+for (const { items } of CATEGORIES) items.forEach((pool, grade) => pool.forEach((name) => { COSMETICS[name].grade = grade; }));
 const PRICE = 1;
 const MANY = 10; // 연속 뽑기 횟수
 const MANY_FROM = 5; // 코인이 이만큼은 있어야 연속 뽑기를 한다
@@ -43,6 +45,7 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
   const actors = new Map(); // 귀한 아이템은 저마다 캐릭터를 두고 계속 움직인다
   let live = []; // 움직이는 그림: { canvas, name }
   let lastLive = 0;
+  let version = 0; // 목록을 새로 그릴 때마다 올린다
   let category = 0;
   let saved = { coins: START, owned: [] };
   try {
@@ -83,10 +86,11 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
     camera.position.set(0, height + 0.25, distance);
     camera.lookAt(0, height, 0);
   };
-  const base = () => ({ ...look, item: 0, hat: 3, outer: 0, neck: 0 }); // 아이템이 가려지지 않게 모자·아우터는 벗겨서 보여준다
+  const base = () => ({ ...look, item: 0, hat: 3, outer: 0, neck: 0, eyes: 2, mouth: 1 }); // 아이템이 가려지지 않게 모자·아우터는 벗겨서 보여준다
 
+  const pictureKey = (name) => `${name}/${JSON.stringify(look)}`;
   function picture(name) {
-    const key = `${name}/${JSON.stringify(look)}`;
+    const key = pictureKey(name);
     if (!pictures.has(key)) {
       const { renderer, scene, camera, model } = studio.shot;
       const on = wear({ character: model, look: base(), name, applyLook, surface });
@@ -97,6 +101,31 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
       on.clear();
     }
     return pictures.get(key);
+  }
+
+  // 한꺼번에 찍으면 창이 멈칫하므로 조금씩 나눠 찍는다. 지금 보려는 목록(queue)이 먼저이고, 미리 찍기(idle)는 그다음
+  let queue = [];
+  let idle = [];
+  let draining = false;
+  function drain() {
+    const urgent = queue.length > 0;
+    const end = performance.now() + (urgent ? 30 : 8);
+    while (performance.now() < end && (queue.length || idle.length)) (queue.shift() ?? idle.shift())();
+    draining = queue.length + idle.length > 0;
+    if (draining) setTimeout(drain, queue.length ? 0 : 30);
+  }
+  function pump() {
+    if (draining) return;
+    draining = true;
+    setTimeout(drain, 0);
+  }
+  const later = (job) => { queue.push(job); pump(); };
+  // 창을 열기 전에 모든 카드 사진을 한가할 때 찍어 둔다
+  function warm() {
+    if (!closet.allowed()) return;
+    studio ??= createStudio();
+    idle = CATEGORIES.flatMap(({ items }) => items.flat()).map((name) => () => picture(name));
+    pump();
   }
 
   // 왼쪽의 뽑기 기계: 레버가 돌고, 캡슐이 굴러 나와 열린다
@@ -331,7 +360,11 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
       const scroll = list.scrollTop;
       // 귀한 것부터 보여준다
       live = live.filter(({ canvas }) => $('gacha-prize').contains(canvas));
-      list.replaceChildren(...GRADES.map((grade, g) => {
+      queue = []; // 지난 목록의 사진은 더 찍지 않는다
+      const current = ++version;
+      const jobs = []; // 아직 안 찍힌 사진. 다 찍힌 뒤에 목록을 보여준다
+      const animated = []; // 움직이는 카드: 목록을 보여준 뒤에 캐릭터를 세운다
+      const sections = GRADES.map((grade, g) => {
         const pool = CATEGORIES[category].items[g];
         const section = element('section', '');
         const head = element('h3', '');
@@ -348,24 +381,67 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
           if (owned) card.addEventListener('click', () => equip(name));
           card.style.setProperty('--grade', grade.color);
           let image;
-          if (g >= 2) { // 에픽·전설은 어두운 바탕에서 움직인다
-            card.classList.add('rare', `grade-${g}`);
+          if (g >= 2) card.classList.add('rare', `grade-${g}`); // 에픽·전설은 어두운 바탕
+          if (g >= 2 && !COSMETICS[name].still) { // 움직임이 있는 것만 계속 그린다
             image = moving(name, 176);
-            film(image, name, performance.now() / 1000);
-            live.push({ canvas: image, name });
+            animated.push({ canvas: image, name });
           } else {
             image = element('img', '');
-            image.src = picture(name);
             image.alt = '';
+            image.decoding = 'sync'; // 목록이 뜰 때 그림도 함께 그려진다
           }
+          const shown = image;
+          // 다 불러온 때를 알려 준다. 해독(decode)은 화면을 그리지 않는 동안 끝나지 않을 수 있어 load 를 기다린다
+          const fill = () => new Promise((done) => {
+            const source = shown.tagName === 'IMG' ? shown : new Image();
+            source.onerror = done;
+            source.onload = () => { // 움직이는 카드는 움직이기 전까지 멈춘 사진을 깔아 둔다
+              if (source !== shown) shown.getContext('2d').drawImage(source, 0, 0, shown.width, shown.height);
+              done();
+            };
+            source.src = picture(name);
+          });
+          if (pictures.has(pictureKey(name))) shown.ready = fill();
+          else jobs.push(() => { shown.ready = fill(); });
           card.append(image, element('span', '', name));
           if (wearing(name)) card.append(element('em', '', '착용 중'));
           cards.append(card);
         }
         section.append(head, cards);
         return section;
-      }).reverse());
-      list.scrollTop = scroll;
+      }).reverse();
+      const mount = () => {
+        if (current !== version) return; // 그새 다른 탭으로 갔다
+        list.replaceChildren(...sections);
+        list.scrollTop = scroll;
+        for (const card of animated) {
+          later(() => {
+            film(card.canvas, card.name, performance.now() / 1000);
+            live.push(card);
+          });
+        }
+      };
+      const settle = () => Promise.race([
+        Promise.all(sections.flatMap((section) => [...section.querySelectorAll('img, canvas')]).map((image) => image.ready)),
+        new Promise((done) => setTimeout(done, 3000)), // 무슨 일이 있어도 목록은 뜬다
+      ]).then(mount);
+      if (!jobs.length) settle();
+      else {
+        const bar = element('i', '');
+        const text = element('span', '', '아이템을 불러오는 중… 0%');
+        const loading = element('div', 'gacha-loading');
+        const track = element('div', '');
+        track.append(bar);
+        loading.append(text, track);
+        list.replaceChildren(loading);
+        jobs.forEach((job, i) => later(() => {
+          job();
+          const percent = Math.round(((i + 1) / jobs.length) * 100);
+          text.textContent = `아이템을 불러오는 중… ${percent}%`;
+          bar.style.width = `${percent}%`;
+        }));
+        later(settle);
+      }
     }
     [...$('gacha-tabs').children].forEach((tab, i) => {
       tab.setAttribute('aria-pressed', i === category);
@@ -385,8 +461,8 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
     category = index;
     reset();
     studio.machine.paint.color.set(CATEGORIES[index].color);
+    $('gacha-list').replaceChildren(); // 새 탭은 맨 위부터
     render();
-    $('gacha-list').scrollTop = 0;
   }
 
   const unowned = (grade) => CATEGORIES[category].items[grade].filter((n) => !saved.owned.includes(n));
@@ -430,6 +506,14 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
   dialog.addEventListener('close', () => {
     studio.renderer.setAnimationLoop(null);
     reset();
+    // 움직이는 카드용으로 세워 둔 캐릭터들은 창을 닫으면 치운다
+    queue = [];
+    live = [];
+    for (const { stage, on } of actors.values()) {
+      on.clear();
+      stage.traverse((o) => o.geometry?.dispose());
+    }
+    actors.clear();
   });
 
   // 아바타 창에서 가진 아이템을 고를 수 있게 한다
@@ -454,7 +538,11 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
 
   return {
     closet,
-    setUser: (value) => { uid = value; },
+    setUser: (value) => {
+      uid = value;
+      if (uid) setTimeout(warm, 2000);
+    },
+    warm,
     code: () => encodeWear(saved.worn), // 지금 입은 것
     open(index) {
       if (!local && !OWNERS.includes(uid)) return toast('준비중입니다');
