@@ -8,7 +8,7 @@ import { createMinimap } from './minimap.js';
 import { findPath } from './path.js';
 import { buildWardrobe, buildItems, COVERING_HATS } from './wardrobe.js';
 import { createAurora, byTheFire } from './aurora.js';
-import { buildPlaza, PLAZA_HALF, SEAT_HEIGHT, palette } from './plaza.js';
+import { buildPlaza, PLAZA_HALF, SEAT_HEIGHT, palette, note } from './plaza.js';
 import { OPTIONS, NO_TOP, NO_BOTTOM, pack, packExtra, unpack, loadLook } from './avatar.js';
 import { setupAvatarEditor } from './avatar-editor.js';
 import { TORSO, outline, buildClothes, garment, surface } from './clothes.js';
@@ -743,16 +743,21 @@ function pick(e) {
   return { spot, hit, touched };
 }
 
-// 앉을 수 있는 곳에 마우스를 올리면 손가락 모양
+// 앉을 수 있는 곳이나 쪽지에 마우스를 올리면 손가락 모양
 renderer.domElement.addEventListener('pointermove', (e) => {
-  if (e.pointerType === 'mouse') renderer.domElement.classList.toggle('pointing', !e.buttons && Boolean(pick(e).spot));
+  if (e.pointerType === 'mouse') renderer.domElement.classList.toggle('pointing', !e.buttons && overSomething(e));
 });
+function overSomething(e) {
+  const { spot, hit } = pick(e);
+  return Boolean(spot) || Boolean(hit && Math.hypot(hit.point.x - note.x, hit.point.z - note.z) < 0.6);
+}
 
 renderer.domElement.addEventListener('pointerup', (e) => {
   // 드래그(시점 회전)는 클릭으로 보지 않는다
   if (!pressed || Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 6) return;
   pendingSeat = null;
   const { spot, hit, touched } = pick(e);
+  if (hit && Math.hypot(hit.point.x - note.x, hit.point.z - note.z) < 0.6) noteClosed = false;
   if (spot) {
     if (Math.hypot(spot.x - player.position.x, spot.z - player.position.z) < 3) {
       sitOn(spot);
@@ -764,6 +769,15 @@ renderer.domElement.addEventListener('pointerup', (e) => {
     return;
   }
   if (!touched && hit) walkTo(hit.point.x, hit.point.z);
+});
+
+// 쪽지 가까이 가면 내용을 보여 준다
+const noteCard = document.getElementById('note');
+let noteClosed = false; // 닫은 뒤에는 자리를 떴다가 다시 오거나 쪽지를 눌러야 다시 뜬다
+document.getElementById('note-close').addEventListener('click', (e) => {
+  noteClosed = true;
+  noteCard.hidden = true;
+  e.currentTarget.blur(); // 다음 Enter 가 채팅으로 가게
 });
 
 function blocked(x, z) {
@@ -934,6 +948,9 @@ renderer.setAnimationLoop((now) => {
   update(dt);
   updateRemotes(dt);
   expireBubbles();
+  const byNote = Math.hypot(player.position.x - note.x, player.position.z - note.z) <= 1.4;
+  if (!byNote) noteClosed = false;
+  noteCard.hidden = !byNote || noteClosed;
   animatePlaza(clock.elapsedTime);
   aurora(dt, byTheFire([me, ...remotes.values()]));
   renderer.render(scene, camera);

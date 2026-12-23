@@ -5,6 +5,9 @@ import { buildTree, canvasTexture, haloTexture } from './tree.js';
 const TAU = Math.PI * 2;
 const SPOT = 14; // 네 구역 중심의 거리
 
+// 모닥불 옆에 떨어진 쪽지 (숨은 기믹의 단서)
+export const note = { x: -SPOT + 2.9, z: -SPOT - 2.9 }; // 의자를 누를 때 헷갈리지 않게 떨어진 곳
+
 // 마을 전체에 쓰는 계절 색
 export const palette = {
   ground: 0xeef4f9, road: 0xc9b9a6, leaves: [0x3f7d5a, 0x5b9a74], snow: 0xffffff, pond: 0xbfe6f5, flowers: false,
@@ -179,6 +182,37 @@ export function build(kit) {
       }
       sign('마시멜로', 1.1, '#fff3e6', '#8f1f28', 0, 0.38, 0.62, g);
       solid(cx + 2.5, cz + 2.5, 0.65, '#ffffff');
+    }
+    // 누가 흘리고 간 쪽지: 반듯하지 않게, 귀퉁이를 접어서
+    {
+      const paper = new THREE.PlaneGeometry(0.4, 0.52, 4, 4);
+      const spot = paper.attributes.position;
+      for (let i = 0; i < spot.count; i++) {
+        const x = spot.getX(i), y = spot.getY(i);
+        spot.setZ(i, Math.max(0, x + y - 0.26) * 0.45 + 0.012 * Math.sin(x * 11 + y * 7));
+      }
+      paper.computeVertexNormals();
+      const m = new THREE.Mesh(paper, new THREE.MeshStandardMaterial({
+        side: THREE.DoubleSide, roughness: 0.9,
+        map: canvasTexture(128, 160, (ctx) => {
+          ctx.fillStyle = '#f7ecd0';
+          ctx.fillRect(0, 0, 128, 160);
+          ctx.strokeStyle = '#d9c499';
+          ctx.lineWidth = 6;
+          ctx.strokeRect(3, 3, 122, 154);
+          ctx.strokeStyle = '#6b5236';
+          ctx.lineWidth = 4;
+          [88, 70, 96, 54].forEach((length, i) => {
+            ctx.beginPath();
+            for (let x = 0; x <= length; x += 6) ctx.lineTo(18 + x, 44 + i * 24 + Math.sin(x * 0.9 + i) * 2.5);
+            ctx.stroke();
+          });
+        }),
+      }));
+      m.rotation.set(-Math.PI / 2, 0, 0.5);
+      m.position.set(note.x, 0.11, note.z);
+      m.receiveShadow = true;
+      scene.add(m);
     }
     // 장작더미와 눈 덮인 나무
     for (let row = 0; row < 3; row++) {

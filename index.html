@@ -63,6 +63,18 @@
     #update[hidden] { display: none; }
     #update-button { margin-top: 8px; padding: 8px 18px; font-weight: 700; color: #fff; background: var(--berry); border: 0; border-radius: 999px; }
 
+    #note {
+      position: fixed; left: 50%; bottom: 120px; transform: translateX(-50%) rotate(-2deg); padding: 26px 34px; white-space: nowrap;
+      background: repeating-linear-gradient(#fbf1d6 0 31px, #e9d8ae 31px 32px); color: #5a4128; border-radius: 4px;
+      box-shadow: 0 10px 24px rgb(60 40 20 / .3); font: 600 19px/32px 'Gowun Batang', 'Batang', serif; text-align: center;
+    }
+    #note-close {
+      position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%;
+      background: transparent; color: #8a6d48; font: 14px/28px var(--font);
+    }
+    #note-close:hover { background: rgb(90 65 40 / .12); }
+    #note[hidden] { display: none; }
+
     #actions { position: fixed; right: 14px; bottom: 14px; display: flex; align-items: center; gap: 10px; }
     #actions button {
       display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 18px;
@@ -192,6 +204,10 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5 3.5 7l2 4L8 10v10h8V10l2.5 1 2-4L15 3.5c-.5 1.4-1.6 2.2-3 2.2S9.5 4.9 9 3.5Z"/></svg>
       아바타
     </button>
+  </div>
+  <div id="note" role="status" hidden>
+    <button id="note-close" type="button" aria-label="쪽지 닫기">✕</button>
+    하나의 온기로는<br>닿지 않는다.
   </div>
   <div id="update" role="status" hidden>
     <b>새 버전이 나왔어요!</b>
