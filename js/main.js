@@ -452,13 +452,6 @@ async function connectAccount(store) {
   }
 }
 
-setupAvatarEditor({
-  look: myLook, makeCharacter, applyLook, breathe,
-  onChange: () => {
-    redress();
-    saveToAccount();
-  },
-});
 
 function jump() {
   if (paused || !startJump(me)) return;
@@ -757,6 +750,13 @@ function redress() {
   dress({ character: me, look: myLook, code: gacha.code(), applyLook, surface });
 }
 redress();
+setupAvatarEditor({
+  look: myLook, makeCharacter, applyLook, breathe, surface, closet: gacha.closet,
+  onChange: () => {
+    redress();
+    saveToAccount();
+  },
+});
 // 화면의 그 지점에 있는 뽑기 기계
 function machineAt(e) {
   if (paused) return null;
@@ -979,7 +979,12 @@ renderer.setAnimationLoop((now) => {
   if (!byNote) noteClosed = false;
   noteCard.hidden = !byNote || noteClosed;
   animatePlaza(clock.elapsedTime);
-  for (const character of [me, ...remotes.values()]) character.costume?.run(clock.elapsedTime);
+  // 뽑기 아이템의 움직임은 두 화면에 한 번, 가까운 캐릭터만
+  if (frame % 2 === 0) {
+    for (const character of [me, ...remotes.values()]) {
+      if (character.root.position.distanceToSquared(me.root.position) < 40 ** 2) character.costume?.run(clock.elapsedTime);
+    }
+  }
   aurora(dt, byTheFire([me, ...remotes.values()]));
   renderer.render(scene, camera);
   if (frame++ % 4 === 0) { // 미니맵은 가끔만 그려도 된다

@@ -1,6 +1,8 @@
 // 전체 화면 아바타 편집기: 큰 미리보기와, 고를 모양을 그림으로 보여준다
 import * as THREE from 'three';
 import { OPTIONS, NO_TOP, NO_BOTTOM, NO_SHOES } from './avatar.js';
+import { COSMETICS, dress, encodeWear } from '../gacha/cosmetics.js';
+import { GRADES } from '../gacha/gacha.js';
 
 // icon 은 24×24 선 그림의 path
 const TABS = [
@@ -12,7 +14,10 @@ const TABS = [
   { name: '하의·신발', keys: ['bottom', 'pants', 'shoes', 'shoeColor'], icon: 'M7 3.5h10l1.5 17H14l-2-10-2 10H5.5L7 3.5Z' },
   { name: '소품', keys: ['hat', 'hatColor', 'glasses', 'neck'], icon: 'M6.5 9.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7ZM17.5 9.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7ZM10 12.5h4M3 12l2-5M21 12l-2-5' },
   { name: '장식', keys: ['item'], icon: 'M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2 2-7Z' },
+  { name: '뽑기', keys: [], closet: true, icon: 'M4 10h16v10H4V10ZM3 7h18v3H3V7ZM12 7v13M12 7c-2-5-7-3-4 0M12 7c2-5 7-3 4 0' },
 ];
+// 기본 모양을 직접 고르면, 그 자리를 덮고 있던 뽑기 아이템은 벗는다
+const COVERS = [['hairColor'], ['top', 'shirt', 'outer', 'outerColor', 'bottom', 'pants', 'shoes', 'shoeColor']];
 const NO_HAT = OPTIONS.hat.values.indexOf('없음');
 
 // 그림으로 고르는 항목: 어느 부분을 어떻게 찍을지
@@ -44,7 +49,7 @@ function createView(canvas) {
   return { renderer, scene, camera };
 }
 
-export function setupAvatarEditor({ look, makeCharacter, applyLook, breathe, onChange }) {
+export function setupAvatarEditor({ look, makeCharacter, applyLook, breathe, surface, closet, onChange }) {
   const dialog = document.getElementById('avatar');
   const canvas = document.getElementById('avatar-preview');
   const tabBar = document.getElementById('avatar-tabs');
@@ -89,6 +94,7 @@ export function setupAvatarEditor({ look, makeCharacter, applyLook, breathe, onC
     camera.updateProjectionMatrix();
     model.root.rotation.y = turn;
     breathe(model, true);
+    model.costume?.run(performance.now() / 1000);
     renderer.render(scene, camera);
   }
 
@@ -96,33 +102,50 @@ export function setupAvatarEditor({ look, makeCharacter, applyLook, breathe, onC
   const bareButton = document.getElementById('avatar-bare');
   const saveButton = document.getElementById('avatar-save');
   let draft = null; // 창에서 고르는 중인 모습. 저장을 눌러야 내 캐릭터(look)에 반영된다
-  const changed = () => Object.keys(look).some((key) => draft[key] !== look[key]);
+  let worn = {}; // 창에서 고르는 중인 뽑기 아이템 (분류 번호: 이름)
+  const changed = () => Object.keys(look).some((key) => draft[key] !== look[key]) || encodeWear(worn) !== encodeWear(closet.worn());
+  const showPreview = () => dress({ character: studio.preview.model, look: draft, code: encodeWear(worn), applyLook, surface });
 
   function change(values) {
     Object.assign(draft, values);
-    applyLook(studio.preview.model, draft);
+    showPreview();
     drawOptions();
   }
 
   function choose(key, index) {
+    for (const [slot, name] of Object.entries(worn)) {
+      if (COVERS[slot]?.includes(key) || key in COSMETICS[name].set) delete worn[slot];
+    }
     change({ [key]: index });
     body.querySelector(`[data-choice="${key}-${index}"]`)?.focus();
   }
 
-  resetButton.addEventListener('click', () => change(look)); // 마지막으로 저장한 모습으로
+  resetButton.addEventListener('click', () => { // 마지막으로 저장한 모습으로
+    worn = closet.worn();
+    change(look);
+  });
   saveButton.addEventListener('click', () => {
     Object.assign(look, draft);
     localStorage.setItem('look', JSON.stringify(look));
+    closet.wear(worn);
     onChange();
     dialog.close();
   });
   // 내복만 남기고 다 벗는다
-  bareButton.addEventListener('click', () => change({ top: NO_TOP, bottom: NO_BOTTOM, shoes: NO_SHOES, hat: NO_HAT, item: 0, outer: 0, glasses: 0, neck: 0 }));
+  bareButton.addEventListener('click', () => {
+    worn = {};
+    change({ top: NO_TOP, bottom: NO_BOTTOM, shoes: NO_SHOES, hat: NO_HAT, item: 0, outer: 0, glasses: 0, neck: 0 });
+  });
 
   function drawOptions() {
     resetButton.disabled = saveButton.disabled = !changed();
-    bareButton.disabled = draft.top === NO_TOP && draft.bottom === NO_BOTTOM && draft.shoes === NO_SHOES && draft.hat === NO_HAT && !draft.item && !draft.outer && !draft.glasses && !draft.neck;
+    bareButton.disabled = draft.top === NO_TOP && draft.bottom === NO_BOTTOM && draft.shoes === NO_SHOES && draft.hat === NO_HAT && !draft.item && !draft.outer && !draft.glasses && !draft.neck && !encodeWear(worn);
     const scroll = body.scrollTop;
+    if (TABS[tab].closet) {
+      drawCloset();
+      body.scrollTop = scroll;
+      return;
+    }
     body.replaceChildren(...TABS[tab].keys.map((key) => {
       const { label, values, groups } = OPTIONS[key];
       const section = document.createElement('section');
@@ -159,6 +182,40 @@ export function setupAvatarEditor({ look, makeCharacter, applyLook, breathe, onC
       return section;
     }));
     body.scrollTop = scroll;
+  }
+
+  // 뽑기에서 얻은 아이템: 누르면 입고, 다시 누르면 벗는다
+  function drawCloset() {
+    const groups = closet.groups().filter((group) => group.items.length);
+    if (!groups.length) {
+      body.replaceChildren(Object.assign(document.createElement('p'), { className: 'closet-empty', textContent: '뽑기에서 얻은 아이템이 여기에 모여요' }));
+      return;
+    }
+    body.replaceChildren(...groups.map(({ name: title, index, items }) => {
+      const section = document.createElement('section');
+      section.append(Object.assign(document.createElement('h3'), { textContent: title }));
+      const list = document.createElement('div');
+      list.className = 'tiles';
+      for (const { name, grade } of items) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.choice = name;
+        button.ariaPressed = String(worn[index] === name);
+        button.style.setProperty('--grade', GRADES[grade].color);
+        button.className = 'closet';
+        const image = Object.assign(document.createElement('img'), { src: closet.picture(name), alt: '' });
+        button.append(image, Object.assign(document.createElement('span'), { textContent: name }));
+        button.addEventListener('click', () => {
+          if (worn[index] === name) delete worn[index];
+          else worn[index] = name;
+          change({});
+          body.querySelector(`[data-choice="${name}"]`)?.focus();
+        });
+        list.append(button);
+      }
+      section.append(list);
+      return section;
+    }));
   }
 
   const tabs = TABS.map(({ name, icon }, i) => {
@@ -209,7 +266,9 @@ export function setupAvatarEditor({ look, makeCharacter, applyLook, breathe, onC
     e.currentTarget.blur();
     studio ??= createStudio();
     draft = { ...look };
-    applyLook(studio.preview.model, draft);
+    worn = closet.worn();
+    tabs.forEach((b, i) => { b.hidden = TABS[i].closet && !closet.allowed(); });
+    showPreview();
     turn = 0.35;
     dialog.showModal();
     drawOptions();

@@ -15,16 +15,17 @@ export const GRADES = [
 ];
 // 분류마다 [일반, 레어, 에픽, 전설] 후보
 export const CATEGORIES = [
-  { name: '헤어', color: 0xe8688a, items: [['반묶음', '투톤 단발', '곱슬머리'], ['땋은 왕관머리', '파스텔 웨이브'], ['은하수 긴 머리', '눈꽃 올림머리'], ['오로라빛 머리']] },
-  { name: '옷', color: 0x3d8bd9, items: [['눈꽃 니트', '체크 코트', '털부츠'], ['산타 옷', '루돌프 잠옷', '케이프'], ['눈의 여왕 드레스', '얼음 기사 옷'], ['밤하늘 로브']] },
-  { name: '장식', color: 0x2f8f52, items: [['귀마개', '털모자', '벙어리장갑'], ['루돌프 머리띠', '눈꽃 목도리', '선물 가방'], ['별빛 왕관', '여우 꼬리', '펭귄 친구'], ['오로라 날개', '빛나는 후광']] },
-  { name: '이펙트', color: 0x8d4fd6, items: [['입김', '눈 발자국'], ['따라다니는 눈송이', '하트'], ['별가루 발자국', '눈보라'], ['얼음꽃 걸음']] },
+  { name: '헤어', color: 0xe8688a, items: [['반묶음', '투톤 염색', '곱슬머리', '하늘 브릿지', '머리핀 단발', '리본 포니테일', '방울 양갈래'], ['땋은 왕관머리', '파스텔빛 머리', '벚꽃 머리', '민트빛 머리'], ['은하수빛 머리', '눈꽃빛 머리'], ['오로라빛 머리']] },
+  { name: '옷', color: 0x3d8bd9, items: [['눈꽃 니트', '체크 코트', '털부츠', '초록 목티', '줄무늬 티', '멜빵바지', '노란 우비'], ['산타 옷', '루돌프 잠옷', '케이프', '세일러 옷', '곰돌이 잠옷'], ['눈의 여왕 드레스', '얼음 기사 옷'], ['밤하늘 로브']] },
+  { name: '장식', color: 0x2f8f52, items: [['귀마개', '털모자', '벙어리장갑', '하트 안경', '빨간 리본', '고양이 머리띠', '크로스백'], ['루돌프 머리띠', '눈꽃 목도리', '선물 가방', '꼬마 산타모자', '곰인형'], ['별빛 왕관', '여우 꼬리', '펭귄 친구'], ['오로라 날개', '빛나는 후광']] },
+  { name: '이펙트', color: 0x8d4fd6, items: [['입김', '눈 발자국', '음표', '비눗방울', '반짝반짝', '낙엽'], ['따라다니는 눈송이', '하트', '나비', '색종이'], ['별가루 발자국', '눈보라'], ['얼음꽃 걸음']] },
 ];
 const PRICE = 1;
 const MANY = 10; // 연속 뽑기 횟수
 const MANY_FROM = 5; // 코인이 이만큼은 있어야 연속 뽑기를 한다
 const START = 20; // 시험용 코인
 const KEY = 'mongle-gacha';
+const RENAMED = { '투톤 단발': '투톤 염색', '브릿지 숏컷': '하늘 브릿지', '파스텔 웨이브': '파스텔빛 머리', '은하수 긴 머리': '은하수빛 머리', '눈꽃 올림머리': '눈꽃빛 머리', '민트 똥머리': '민트빛 머리' };
 
 const $ = (id) => document.getElementById(id);
 const element = (tag, className, text) => {
@@ -50,6 +51,9 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
   } catch { /* 처음부터 */ }
   saved.coins = Math.min(saved.coins, 99); // 100코인씩 쓰던 때의 잔액은 줄인다
   saved.worn ??= {}; // 분류 번호: 입은 아이템 이름
+  const renamed = (name) => RENAMED[name] ?? name;
+  saved.owned = saved.owned.map(renamed);
+  for (const slot in saved.worn) saved.worn[slot] = renamed(saved.worn[slot]);
   const keep = () => localStorage.setItem(KEY, JSON.stringify(saved));
 
   const dialog = $('gacha');
@@ -100,7 +104,8 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
 
   // 캐릭터 하나에 아이템을 입혀 두고, 촬영용 렌더러로 찍어 2D 그림판에 옮긴다
   function actor(name) {
-    if (!actors.has(name)) {
+    const key = `${name}/${JSON.stringify(look)}`;
+    if (!actors.has(key)) {
       const stage = new THREE.Scene();
       stage.add(new THREE.HemisphereLight(0xffffff, 0x8890b0, 1.6));
       const sunlight = new THREE.DirectionalLight(0xfff2d6, 1.4);
@@ -111,13 +116,13 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
       const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
       aim(camera, on.view);
       model.root.rotation.y = on.view.turn;
-      actors.set(name, { stage, camera, model, on });
+      actors.set(key, { stage, camera, model, on });
     }
-    return actors.get(name);
+    return actors.get(key);
   }
   function film(canvas, name, time) {
     const { stage, camera, model, on } = actor(name);
-    model.root.rotation.y = on.view.turn + Math.sin(time * 0.7) * 0.28;
+    model.root.rotation.y = on.view.turn + Math.sin(time * 0.6) * 0.12;
     on.run(time);
     studio.shot.renderer.render(stage, camera);
     const ctx = canvas.getContext('2d');
@@ -131,9 +136,13 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
   };
 
   function frame(now) {
-    if (now - lastLive > 45) { // 그림은 초당 20번이면 충분하다
+    if (now - lastLive > 80) { // 그림은 초당 12번, 화면에 보이는 것만
       lastLive = now;
-      for (const { canvas, name } of live) film(canvas, name, now / 1000);
+      const list = $('gacha-list').getBoundingClientRect();
+      for (const { canvas: shown, name } of live) {
+        const box = shown.getBoundingClientRect();
+        if (!$('gacha-list').contains(shown) || (box.bottom > list.top && box.top < list.bottom)) film(shown, name, now / 1000);
+      }
     }
     const { renderer, scene, camera, machine } = studio;
     const width = canvas.clientWidth;
@@ -270,7 +279,7 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
     done.type = 'button';
     done.addEventListener('click', reset);
     if (results.length === 1) {
-      const [{ name, again }] = results;
+      const [{ name }] = results;
       card.className = `grade-${grade}`;
       const view = moving(name, 256);
       live.push({ canvas: view, name });
@@ -280,7 +289,7 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
       button.addEventListener('click', () => equip(index, name));
       const buttons = element('div', 'gacha-actions');
       buttons.append(button, done);
-      card.replaceChildren(gradeBadge(grade), view, element('b', '', name), element('span', 'gacha-note', again ? '이미 가지고 있어요' : '새로 획득!'), buttons);
+      card.replaceChildren(gradeBadge(grade), view, element('b', '', name), element('span', 'gacha-note', '새로 획득!'), buttons);
     } else {
       card.className = 'many';
       const tiles = element('div', 'gacha-tiles');
@@ -293,7 +302,6 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
         image.src = picture(result.name);
         image.alt = '';
         tile.append(image, element('span', '', result.name));
-        if (!result.again) tile.append(element('i', '', 'NEW'));
         tile.addEventListener('click', () => equip(index, result.name));
         tiles.append(tile);
       }
@@ -327,7 +335,7 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
         const head = element('h3', '');
         const badge = element('b', 'gacha-grade', '★'.repeat(g + 1) + ' ' + grade.name);
         badge.style.background = grade.color;
-        head.append(badge, element('span', '', `${grade.rate}%`), element('small', '', `${pool.filter((n) => saved.owned.includes(n)).length}/${pool.length} 모음`));
+        head.append(badge, element('span', '', pool.every((n) => saved.owned.includes(n)) ? '모두 모음' : `${grade.rate}%`), element('small', '', `${pool.filter((n) => saved.owned.includes(n)).length}/${pool.length} 모음`));
         const cards = element('div', 'gacha-cards');
         for (const name of pool) {
           const owned = saved.owned.includes(name);
@@ -349,6 +357,7 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
             image.alt = '';
           }
           card.append(image, element('span', '', name));
+          if (wearing(name)) card.append(element('em', '', '착용 중'));
           cards.append(card);
         }
         section.append(head, cards);
@@ -360,10 +369,13 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
       tab.setAttribute('aria-pressed', i === category);
       tab.disabled = busy;
     });
-    $('gacha-draw').disabled = busy || saved.coins < PRICE;
+    const left = remaining();
     const many = Math.min(MANY, Math.floor(saved.coins / PRICE));
-    $('gacha-draw-many').disabled = busy || many < MANY_FROM;
-    $('gacha-draw-many').textContent = `${MANY}회 뽑기 (${many < MANY_FROM ? `${MANY_FROM}코인부터` : `${many}코인`})`;
+    $('gacha-draw').disabled = busy || saved.coins < PRICE || !left;
+    $('gacha-draw').textContent = left || busy ? `뽑기 (${PRICE}코인)` : '모두 모았어요';
+    $('gacha-draw-many').disabled = busy || many < MANY_FROM || !left;
+    // 남은 아이템이 적으면 남은 만큼만 뽑는다
+    $('gacha-draw-many').textContent = !left && !busy ? `${MANY}회 뽑기` : `${MANY}회 뽑기 (${many < MANY_FROM ? `${MANY_FROM}코인부터` : `${Math.min(many, left || many) * PRICE}코인`})`;
     $('gacha-refill').disabled = busy;
   }
 
@@ -375,19 +387,23 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
     $('gacha-list').scrollTop = 0;
   }
 
+  const unowned = (grade) => CATEGORIES[category].items[grade].filter((n) => !saved.owned.includes(n));
+  const remaining = () => GRADES.reduce((sum, _, g) => sum + unowned(g).length, 0);
+
+  // 가진 것은 다시 나오지 않는다. 남은 등급끼리 확률을 나눠 갖는다
   function roll() {
-    let luck = Math.random() * 100;
-    const grade = Math.max(0, GRADES.findIndex((g) => (luck -= g.rate) < 0));
-    const pool = CATEGORIES[category].items[grade];
+    const open = [0, 1, 2, 3].filter((g) => unowned(g).length);
+    let luck = Math.random() * open.reduce((sum, g) => sum + GRADES[g].rate, 0);
+    const grade = open.find((g) => (luck -= GRADES[g].rate) < 0) ?? open[0];
+    const pool = unowned(grade);
     const name = pool[Math.floor(Math.random() * pool.length)];
-    const again = saved.owned.includes(name);
-    if (!again) saved.owned.push(name);
-    return { name, grade, again };
+    saved.owned.push(name);
+    return { name, grade };
   }
 
   // count 번 뽑는다. 코인이 모자라면 가진 만큼만 뽑는다
   function draw(count) {
-    const times = Math.min(count, Math.floor(saved.coins / PRICE));
+    const times = Math.min(count, Math.floor(saved.coins / PRICE), remaining());
     if (times < 1 || (play && !play.shown)) return;
     const results = Array.from({ length: times }, roll);
     saved.coins -= times * PRICE;
@@ -414,7 +430,26 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
     reset();
   });
 
+  // 아바타 창에서 가진 아이템을 고를 수 있게 한다
+  const closet = {
+    allowed: () => local || OWNERS.includes(uid),
+    groups: () => CATEGORIES.map(({ name, items }, index) => ({
+      name, index,
+      items: items.flatMap((pool, grade) => pool.filter((n) => saved.owned.includes(n)).map((n) => ({ name: n, grade }))).reverse(),
+    })),
+    worn: () => ({ ...saved.worn }),
+    wear(worn) {
+      saved.worn = { ...worn };
+      keep();
+    },
+    picture(name) {
+      studio ??= createStudio();
+      return picture(name);
+    },
+  };
+
   return {
+    closet,
     setUser: (value) => { uid = value; },
     code: () => encodeWear(saved.worn), // 지금 입은 것
     open(index) {
