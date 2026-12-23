@@ -65,6 +65,18 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
     if (e.key !== KEY || !e.newValue) return;
     saved = { worn: {}, ...JSON.parse(e.newValue) };
   });
+  // 퀘스트 버그 보상: 하던 사람은 한 번만, 찾은 비밀을 처음으로 돌리고 코인 10개를 준다
+  let compensated = false;
+  if (saved.patch !== 1) {
+    if (localStorage.getItem(KEY) !== null) {
+      delete saved.found;
+      saved.worn = Object.fromEntries(Object.entries(saved.worn).filter(([, name]) => name !== '황금 붕어빵'));
+      saved.coins += 10;
+      compensated = true;
+    }
+    saved.patch = 1;
+    keep();
+  }
   // 로컬에서 시험할 때만: 주소 뒤에 ?reset=quest 를 붙이면 찾은 비밀을 처음으로 돌린다 (코인·아이템은 그대로)
   if (['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).get('reset') === 'quest') {
     delete saved.found;
@@ -557,6 +569,10 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
     setUser: (value) => {
       uid = value;
       if (uid) setTimeout(warm, 2000);
+      if (uid && compensated) {
+        compensated = false;
+        setTimeout(() => toast('퀘스트 버그 보상: 코인 +10 · 퀘스트를 다시 할 수 있어요', 6000), 2500);
+      }
     },
     warm,
     toast,
