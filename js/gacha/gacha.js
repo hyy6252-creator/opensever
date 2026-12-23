@@ -25,8 +25,8 @@ for (const { items } of CATEGORIES) items.forEach((pool, grade) => pool.forEach(
 const PRICE = 1;
 const MANY = 10; // 연속 뽑기 횟수
 const MANY_FROM = 5; // 코인이 이만큼은 있어야 연속 뽑기를 한다
-const START = 20; // 시험용 코인
-const KEY = 'mongle-gacha';
+const START = 30; // 처음에 주는 코인
+const KEY = 'mongle-gacha-2'; // 이름을 바꾸면 모두가 처음부터 시작한다
 const RENAMED = { '투톤 단발': '투톤 염색', '브릿지 숏컷': '하늘 브릿지', '파스텔 웨이브': '파스텔빛 머리', '은하수 긴 머리': '은하수빛 머리', '눈꽃 올림머리': '눈꽃빛 머리', '민트 똥머리': '민트빛 머리' };
 
 const $ = (id) => document.getElementById(id);
