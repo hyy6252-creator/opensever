@@ -261,3 +261,50 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 #gacha .gacha-cards > button[aria-disabled="true"] { cursor: default; }
 #gacha .gacha-cards > button[aria-pressed="true"] { outline: 3px solid #2f7d5d; outline-offset: 1px; }
 .gacha-cards em { position: absolute; top: 4px; left: 4px; padding: 0 6px; border-radius: 9px; background: #1f9d5f; color: #fff; font: 700 11px/18px var(--font); }
+
+/* ───── 뽑기 창 꾸미기: --accent 는 고른 분류의 색이다 ───── */
+#gacha { --accent: #e8688a; --deep: color-mix(in srgb, var(--accent) 68%, #1c1436); --soft: color-mix(in srgb, var(--accent) 11%, #fffaf3); border: 0; border-radius: 24px; box-shadow: 0 24px 60px rgb(20 14 40 / .45), 0 0 0 3px rgb(255 255 255 / .7); }
+#gacha header { position: relative; gap: 10px; padding: 14px 16px 18px 20px; font-size: 20px; letter-spacing: .02em;
+  background: radial-gradient(circle at 18% 30%, rgb(255 255 255 / .7) 0 2px, transparent 3px) 0 0 / 74px 46px, radial-gradient(circle at 70% 70%, rgb(255 255 255 / .45) 0 1.5px, transparent 2.5px) 0 0 / 52px 38px, linear-gradient(110deg, rgb(28 16 52 / .42), transparent 70%), var(--accent);
+  transition: background-color .3s; }
+#gacha header::after { content: ""; position: absolute; inset: auto 0 -1px; height: 7px; background: radial-gradient(circle at 12px 11px, var(--cream) 11px, transparent 11.5px) 0 0 / 22px 12px repeat-x; }
+#gacha header svg { width: 26px; height: 26px; fill: none; stroke: #fff; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+#gacha header b { text-shadow: 0 2px 6px rgb(0 0 0 / .25); }
+#gacha-coins { display: flex; align-items: center; gap: 7px; padding: 4px 14px 4px 5px; font-size: 15px; background: #fff7dc; box-shadow: 0 3px 8px rgb(0 0 0 / .22); }
+#gacha-coins::before { content: "★"; width: 24px; height: 24px; border-radius: 50%; background: linear-gradient(145deg, #ffe58a, #f0ac1c); box-shadow: inset 0 0 0 2px #d98f0a; color: #fff; font-size: 12px; line-height: 24px; text-align: center; }
+#gacha header button { width: 34px; height: 34px; padding: 0; border: 0; background: rgb(255 255 255 / .22); color: #fff; font-size: 15px; }
+#gacha header button:hover { background: rgb(255 255 255 / .38); }
+
+#gacha-side { gap: 10px; border-right: 0; background: var(--soft); transition: background-color .3s; }
+#gacha-stage { border-radius: 20px; box-shadow: inset 0 0 0 3px rgb(255 255 255 / .28), 0 8px 18px rgb(30 20 60 / .25);
+  background: radial-gradient(circle at 22% 18%, rgb(255 255 255 / .55) 0 1.5px, transparent 2.5px) 0 0 / 61px 53px, radial-gradient(circle at 50% 36%, color-mix(in srgb, var(--accent) 52%, #8d9ccc), color-mix(in srgb, var(--accent) 24%, #181c3c) 82%); }
+#gacha footer button { padding: 10px 14px; border-width: 2px; font-weight: 700; transition: transform .12s, filter .12s; }
+#gacha footer button:not(:disabled):hover { filter: brightness(1.06); transform: translateY(-1px); }
+#gacha footer button:not(:disabled):active { transform: translateY(2px); box-shadow: none; }
+#gacha #gacha-draw { background: #fff; border-color: var(--accent); color: var(--deep); box-shadow: 0 4px 0 color-mix(in srgb, var(--accent) 45%, #fff); }
+#gacha #gacha-draw-many { background: linear-gradient(180deg, var(--accent), var(--deep)); border-color: transparent; color: #fff; box-shadow: 0 4px 0 color-mix(in srgb, var(--deep) 70%, #000); }
+#gacha #gacha-refill { padding: 2px; border: 0; background: none; color: #9a897c; font-weight: 400; text-decoration: underline; }
+
+#gacha-browse { padding-top: 14px; }
+#gacha-tabs { gap: 4px; padding: 4px; border-radius: 999px; background: var(--soft); box-shadow: inset 0 1px 4px rgb(60 40 30 / .12); }
+#gacha #gacha-tabs button { border: 0; background: transparent; font-weight: 700; color: var(--soft-ink); padding: 8px 6px; }
+#gacha #gacha-tabs button[aria-pressed="true"] { background: linear-gradient(180deg, var(--accent), var(--deep)); color: #fff; box-shadow: 0 3px 8px color-mix(in srgb, var(--accent) 45%, transparent); }
+#gacha-list { padding: 0 6px 16px 2px; margin-top: 2px; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 55%, #fff) transparent; }
+#gacha-list h3 { margin: 16px 2px 10px; }
+#gacha-list h3::after { content: ""; flex: 1; height: 2px; border-radius: 2px; background: linear-gradient(90deg, #eadfce, transparent); }
+#gacha-list small { order: 1; margin: 0; padding: 1px 10px; border-radius: 999px; background: var(--soft); color: var(--deep); font-weight: 700; }
+.gacha-grade { padding: 3px 12px; box-shadow: inset 0 9px 8px -5px rgb(255 255 255 / .55), 0 2px 5px rgb(0 0 0 / .18); text-shadow: 0 1px 2px rgb(0 0 0 / .25); }
+.gacha-cards { gap: 10px; }
+#gacha .gacha-cards > button { border: 2px solid color-mix(in srgb, var(--grade) 38%, #fff); border-radius: 18px; background: linear-gradient(180deg, #fff 45%, color-mix(in srgb, var(--grade) 17%, #fff)); box-shadow: 0 3px 8px rgb(80 55 40 / .1); transition: transform .14s, box-shadow .14s; }
+#gacha .gacha-cards > button.rare { border-color: var(--grade); background: radial-gradient(circle at 50% 40%, #54429c, #15122f 78%); }
+#gacha .gacha-cards > button.rare.grade-3 { background: radial-gradient(circle at 50% 40%, #8a55a8, #1b1032 78%); }
+#gacha .gacha-cards > button.owned:hover { transform: translateY(-3px); box-shadow: 0 8px 16px color-mix(in srgb, var(--grade) 45%, transparent); }
+#gacha .gacha-cards > button[aria-pressed="true"] { outline-color: var(--accent); }
+.gacha-loading i { background: var(--accent); }
+#gacha .gacha-equip { background: var(--deep); border-color: var(--deep); }
+#gacha .gacha-equip.on { background: #fff; color: var(--deep); }
+@media (max-width: 640px) {
+  #gacha header { padding: 10px 12px 14px; font-size: 18px; }
+  #gacha footer button { padding: 7px 10px; }
+  #gacha #gacha-tabs button { padding: 6px 2px; }
+}

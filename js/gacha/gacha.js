@@ -181,7 +181,7 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
-    camera.position.set(0, 1.5, 5.6 * Math.max(1, 0.85 / camera.aspect));
+    camera.position.set(0, 1.5, 5.6 * Math.max(1, 0.85 / camera.aspect, camera.aspect * 0.62)); // 납작한 화면에서는 더 물러난다
     camera.lookAt(0, 1.05, 0);
     camera.updateProjectionMatrix();
     const time = now / 1000;
@@ -461,6 +461,7 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
     category = index;
     reset();
     studio.machine.paint.color.set(CATEGORIES[index].color);
+    dialog.style.setProperty('--accent', `#${CATEGORIES[index].color.toString(16).padStart(6, '0')}`); // 제목 띠와 버튼이 분류 색을 따른다
     $('gacha-list').replaceChildren(); // 새 탭은 맨 위부터
     render();
   }
