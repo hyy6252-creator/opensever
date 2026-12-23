@@ -31,14 +31,17 @@ export function shade(geometry, brightness) {
 // 정수리 아래에 둥근 윤기 띠가 돌고, 끝으로 갈수록 살짝 짙어진다
 export const gloss = (x, y, z) => {
   const around = Math.atan2(x, z);
-  const ring = Math.exp(-(((y - 0.24 - 0.012 * Math.sin(around * 17)) / 0.045) ** 2));
-  return 0.94 + 0.05 * Math.sin(around * 29 + y * 4) + 0.5 * ring + clamp(y, -0.6, 0) * 0.3;
+  const zig = 0.035 * Math.abs(Math.sin(around * 11)) + 0.012 * Math.sin(around * 29);
+  const ring = Math.exp(-(((y - 0.225 - zig) / 0.034) ** 2)) * (0.55 + 0.45 * Math.sin(around * 19) ** 2)
+    + 0.4 * Math.exp(-(((y - 0.31 - zig * 0.6) / 0.016) ** 2)) * Math.max(0, Math.sin(around * 7 + 1));
+  const streak = 0.075 * Math.sin(around * 37 + Math.sin(y * 7)) + 0.055 * Math.sin(around * 13 - y * 5);
+  return 0.92 + streak + 0.62 * ring + clamp(y, -0.6, 0) * 0.34;
 };
 
 // 머리를 감싸 흘러내리는 매끈한 한 장. 각도 0 은 얼굴 쪽이다
 // hem(각도): 그 방향에서 머리카락이 끝나는 높이
 export function drape({ hem, flare = 0, tuck = 0.1, volume = () => 1 }) {
-  const columns = 112;
+  const columns = 160;
   const rows = 36;
   const positions = [];
   const index = [];
@@ -65,7 +68,10 @@ export function drape({ hem, flare = 0, tuck = 0.1, volume = () => 1 }) {
       const puff = volume(around, y, t);
       r *= (1 - tuck * smoothstep(t, 0.78, 1)) * puff;
       if (y > 0) y *= puff;
-      r *= 1 + 0.014 * Math.sin(around * 23) * t; // 결
+      r *= 1 + 0.012 * Math.sin(around * 37) * t; // 결
+      // 끝으로 갈수록 다발이 갈라져 보이고, 정수리는 봉긋하다
+      r *= 1 + 0.02 * (Math.abs(Math.sin(around * 9 + y * 2.4)) - 0.55) * smoothstep(t, 0.25, 0.85);
+      if (y > 0) y *= 1 + 0.035 * smoothstep(y, 0.2, 0.44);
       positions.push(Math.sin(around) * r, y * 0.975, Math.cos(around) * r * 0.97);
     }
   }
@@ -85,10 +91,12 @@ export function drape({ hem, flare = 0, tuck = 0.1, volume = () => 1 }) {
 }
 
 // 얼굴 쪽은 앞머리 높이, 옆과 뒤는 기장을 따르는 끝선
-export const cut = ({ bangs, side, back, face = 0.95, tips = 0.02 }) => (around) => {
+export const cut = ({ bangs, side, back, face = 0.95, tips = 0.02, locks = 0.024 }) => (around) => {
   const turn = Math.abs(around);
   const length = lerp(side, back, smoothstep(turn, 1.4, 2.4)) - tips * Math.abs(Math.sin(around * 9));
-  return lerp(bangs(around), length, smoothstep(turn, face, face + 0.3));
+  const point = (1 - Math.abs(Math.sin(around * 7.5 + 0.5))) ** 2.2; // 뾰족한 가닥 끝
+  const fringe = bangs(around) - locks * point + locks * 0.3;
+  return lerp(fringe, length, smoothstep(turn, face, face + 0.3));
 };
 // 긴 머리는 귀를 덮도록 귀 둘레만 살짝 부풀린다
 export const overEars = (around, y) => 1 + 0.09 * Math.exp(-(((Math.abs(around) - 1.57) / 0.45) ** 2) - ((y + 0.02) / 0.17) ** 2);
@@ -115,7 +123,13 @@ export function strand(points, thick, belly = 0.5) {
     }
   }
   geometry.computeVertexNormals();
-  return shade(geometry, (x, y) => 0.98 + 0.25 * Math.exp(-(((y - 0.05) / 0.07) ** 2)));
+  shade(geometry, (x, y) => 0.96 + 0.3 * Math.exp(-(((y - 0.05) / 0.06) ** 2)));
+  const color = geometry.attributes.color;
+  for (let i = 0; i < color.count; i++) {
+    const k = 1 + 0.11 * Math.sin((i % (sides + 1)) * 2.4); // 길이를 따라 흐르는 밝고 어두운 가닥
+    color.setXYZ(i, color.getX(i) * k, color.getY(i) * k, color.getZ(i) * k);
+  }
+  return geometry;
 }
 
 const smooth = (geometry) => shade(geometry, () => 1);
@@ -126,7 +140,7 @@ let cache = null; // 모든 캐릭터가 같은 모양을 함께 쓴다
 function hairShapes() {
   if (cache) return cache;
 
-  const tied = (bangs) => drape({ hem: cut({ bangs, side: -0.04, back: -0.22, tips: 0 }), tuck: 0.03 });
+  const tied = (bangs) => drape({ hem: cut({ bangs, side: -0.04, back: -0.22, tips: 0, locks: 0.018 }), tuck: 0.03 });
 
   const styles = [
     // 짧은 머리

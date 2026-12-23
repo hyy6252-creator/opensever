@@ -395,11 +395,23 @@ export const COSMETICS = {
     }
   } },
   '땋은 왕관머리': { view: HAIR, set: { ...noHat, hair: 1 }, add: (d) => {
-    for (let i = 0; i < 30; i++) {
-      const a = (i / 30) * TAU;
-      d.lock(ball(0.072), Math.sin(a) * 0.37, 2.17 + (i % 2) * 0.03 - Math.cos(a) * 0.04, Math.cos(a) * 0.37).scale.y = 0.8;
+    // a 방향에서 땋은 줄이 지나는 자리. 앞은 높고 뒤는 낮게, 머리 겉면에 반쯤 묻힌다
+    const at = (a, lift) => {
+      const up = 0.245 + 0.075 * Math.cos(a) + lift;
+      const r = Math.sqrt(0.447 ** 2 - up ** 2);
+      return [Math.sin(a) * r, HEAD_Y + up, Math.cos(a) * r * 0.97];
+    };
+    for (let i = 0; i < 52; i++) {
+      const a = (i / 52) * TAU;
+      const bead = d.lock(ball(0.043), ...at(a, i % 2 ? 0.022 : -0.022));
+      bead.scale.set(1.25, 0.72, 1.25);
+      bead.rotation.set(0, a, i % 2 ? 0.45 : -0.45);
     }
-    for (const a of [0.6, 1, 1.4]) d.put(d.head, ball(0.045), 0xffffff, Math.sin(a) * 0.42, 2.2, Math.cos(a) * 0.42);
+    for (const a of [0.55, 0.85, 1.15]) {
+      const [x, y, z] = at(a, 0.015);
+      d.put(d.head, ball(0.034), 0xffffff, x * 1.09, y, z * 1.09);
+      d.put(d.head, ball(0.015), 0xffd54f, x * 1.17, y, z * 1.17);
+    }
   } },
   '파스텔빛 머리': { view: HAIR, set: {}, add: (d) => d.dye([0x9ff0d8, 0xffb8dc, 0xc9b6ff, 0xffd9ec]) },
 
@@ -1060,12 +1072,12 @@ Object.assign(COSMETICS, {
   ]),
   '아이돌 웨이브 장발': styleItem(() => [drape({ hem: cut({ bangs: swept, side: -0.42, back: -0.52, face: 0.9, tips: 0.07 }), flare: 0.12, tuck: 0.1, volume: waves(0.06, 17) })]),
   '하이 포니테일': styleItem(() => [
-    tiedCap(swept), band(0, 0.4, -0.25, 0.1),
-    strand([[0, 0.39, -0.24], [0, 0.66, -0.46], [0.02, 0.3, -0.7], [0.05, -0.55, -0.6]], 0.18, 0.5),
+    tiedCap(swept), band(0, 0.23, -0.42, 0.09),
+    strand([[0, 0.25, -0.39], [0, 0.26, -0.57], [0.02, 0.02, -0.65], [0.05, -0.46, -0.55]], 0.165, 0.45),
   ]),
   '트윈테일': styleItem(() => [
     tiedCap(parted),
-    ...[-1, 1].flatMap((s) => [band(s * 0.38, 0.27, -0.12, 0.075), strand([[s * 0.36, 0.27, -0.12], [s * 0.68, 0.36, -0.14], [s * 0.72, -0.12, -0.12], [s * 0.56, -0.66, -0.06]], 0.14, 0.4)]),
+    ...[-1, 1].flatMap((s) => [band(s * 0.43, 0.05, -0.12, 0.07), strand([[s * 0.39, 0.08, -0.12], [s * 0.54, 0.02, -0.13], [s * 0.56, -0.3, -0.1], [s * 0.48, -0.68, -0.02]], 0.125, 0.35)]),
   ]),
   '양갈래 똥머리': styleItem(() => [tiedCap(straight), lump(0.165, -0.3, 0.38, -0.03), lump(0.165, 0.3, 0.38, -0.03)],
     (d) => [-1, 1].forEach((s) => d.put(d.head, ring(0.115, 0.025), 0xff8fb8, s * 0.25, 2.12, -0.02).rotation.set(Math.PI / 2, s * 0.6, 0))),
@@ -1089,17 +1101,15 @@ Object.assign(COSMETICS, {
     ...[[-0.16, 0.2, -0.3], [0, 0.24, 0.04], [0.15, 0.16, 0.24], [0.04, -0.08, -0.12]].map(([x, z, lean]) =>
       strand([[x, 0.38, z], [x + lean * 0.2, 0.55, z + 0.04], [x + lean * 0.55, 0.62, z + 0.08]], 0.085, 0.25)),
   ]),
-  '모범생 바가지 머리': styleItem(() => [drape({ hem: cut({ bangs: (a) => 0.17 - 0.008 * Math.abs(Math.sin(a * 13)), side: -0.05, back: -0.1, face: 0.95, tips: 0 }), flare: 0, tuck: 0.02, volume: (a, y) => 1.04 + 0.03 * THREE.MathUtils.smoothstep(y, 0, 0.3) })]),
-  '대머리 뿔 머리': styleItem(() => [], (d) => {
-    shine(d);
-    const horn = mat(0x4b2a6e, { roughness: 0.25, metalness: 0.4, emissive: 0x2a0f46 });
-    for (const s of [-1, 1]) {
-      d.put(d.head, at(strand([[s * 0.24, 2.14 - HEAD_Y, 0.04], [s * 0.52, 2.3 - HEAD_Y, 0.02], [s * 0.56, 2.55 - HEAD_Y, 0], [s * 0.4, 2.74 - HEAD_Y, -0.02]], 0.085, 0.12)), horn, 0, HEAD_Y, 0);
-      for (const [x, y] of [[0.42, 2.22], [0.53, 2.37]]) d.put(d.head, ring(0.07, 0.014), glow(0xd69cff), s * x, y, 0.02).rotation.set(Math.PI / 2, s * 0.8, 0);
-      d.put(d.head, ball(0.035), glow(0xf0ccff), s * 0.4, 2.74, -0.02);
-      d.halo(d.head, 0xa55cff, 0.6, s * 0.4, 2.72, 0, 0.75);
-    }
-  }, { still: false, view: { turn: 0.45, height: 2.05, distance: 3.3 } }),
+  '모범생 바가지 머리': styleItem(() => [drape({ hem: cut({ bangs: (a) => 0.17 - 0.008 * Math.abs(Math.sin(a * 13)), side: -0.05, back: -0.1, face: 0.95, tips: 0, locks: 0 }), flare: 0, tuck: 0.02, volume: (a, y) => 1.04 + 0.03 * THREE.MathUtils.smoothstep(y, 0, 0.3) })]),
+  '대머리 뿔 머리': styleItem(() => [
+    cap(1.3, 2.08, { radius: 0.436, gap: 2.5, tilt: -0.22, light: gloss }),
+    ...[-1, 1].flatMap((s) => [
+      strand([[s * 0.31, -0.02, -0.04], [s * 0.47, 0.16, -0.05], [s * 0.6, 0.38, -0.1], [s * 0.63, 0.7, -0.2]], 0.17, 0.22),
+      strand([[s * 0.34, 0.04, -0.16], [s * 0.5, 0.18, -0.24], [s * 0.6, 0.3, -0.34], [s * 0.66, 0.48, -0.42]], 0.11, 0.25),
+      strand([[s * 0.36, -0.04, 0.06], [s * 0.5, 0.06, 0.05], [s * 0.6, 0.18, 0.02], [s * 0.7, 0.34, -0.02]], 0.085, 0.25),
+    ]),
+  ], shine),
   // 내 피부색 그대로 광을 낸 민머리. 윤기와 번쩍임은 머리 겉면에 붙인다
   '반짝 대머리': styleItem(() => [], (d) => {
     d.polish();
@@ -1313,23 +1323,38 @@ Object.assign(COSMETICS, {
       d.put(arm, new THREE.CylinderGeometry(0.092, 0.082, 0.17, 16), 0xff8a3d, 0, -0.41, 0);
     });
   }),
-  '바나나 탈': WEAR({ top: 2, outer: 0, hat: 3, bottom: 0 }, (d) => {
-    const yellow = 0xffd83a;
-    paintBoth(d, yellow);
-    d.paint('pants', yellow);
-    d.put(d.body, cloth(0.2, 0.36, 0.55), yellow, 0, 1.02, 0);
-    // 얼굴만 내놓고 머리를 감싼 껍질
-    d.put(d.head, new THREE.SphereGeometry(0.49, 32, 20, Math.PI / 2 + 0.95, TAU - 1.9), yellow, 0, 1.85, -0.015);
-    d.put(d.head, new THREE.SphereGeometry(0.49, 32, 10, 0, TAU, 0, 0.85), yellow, 0, 1.87, -0.02);
-    d.put(d.head, tube([[0, 2.3, -0.02], [0.02, 2.48, -0.04], [0.11, 2.6, -0.05]], 0.085), yellow);
-    d.put(d.head, ball(0.085), 0x6b4a22, 0.12, 2.62, -0.05);
-    for (const [x, z, lean] of [[-0.34, 0.14, 1], [0.34, 0.14, -1], [0, -0.42, 0]]) {
-      const peel = d.put(d.body, ball(0.13), 0xffe985, x, 1.3, z);
-      peel.scale.set(0.55, 1.9, 0.3);
-      peel.rotation.z = lean * 0.5;
+  '바나나 탈': { ...WEAR({ top: 2, outer: 0, hat: 3, bottom: 0 }, (d) => {
+    const yellow = mat(0xffd83a, { roughness: 0.45, emissive: 0x3a2c00 });
+    const cream = mat(0xfff3bd, { roughness: 0.6, emissive: 0x3a3418 });
+    const brown = 0x7a5324;
+    paintBoth(d, 0xffd83a);
+    d.paint('pants', 0xffd83a);
+    // 통통한 몸통
+    d.put(d.body, new THREE.LatheGeometry([[0, 0.66], [0.2, 0.68], [0.31, 0.8], [0.34, 1.0], [0.31, 1.2], [0.23, 1.38], [0.14, 1.45]].map(([r, y]) => new THREE.Vector2(r, y)), 32), yellow, 0, 0, 0).scale.z = 0.88;
+    // 벗겨져 바깥으로 말린 껍질 네 장: 겉은 노랑, 안은 크림색
+    for (const a of [0.78, 2.36, 3.93, 5.5]) {
+      const peel = d.group(d.body, Math.sin(a) * 0.24, 1.04, Math.cos(a) * 0.21);
+      peel.rotation.y = a;
+      const curve = [[0, 0.14, 0], [0, -0.12, 0.19], [0, -0.21, 0.4], [0, -0.05, 0.57]];
+      d.put(peel, strand(curve, 0.17, 0.4), yellow, 0, 0, 0).scale.x = 1.25;
+      d.put(peel, strand(curve.map(([x, y, z]) => [x, y + 0.085, z - 0.02]), 0.125, 0.4), cream, 0, 0, 0).scale.x = 1.3;
+      d.put(peel, ball(0.04), brown, 0, -0.05, 0.57);
     }
-    d.arms.forEach((arm) => d.put(arm, ball(0.1), yellow, 0, -0.53, 0));
-  }),
+    // 동그랗고 두툼한 후드와 굽은 꼭지
+    plushHood(d, yellow, cream);
+    d.put(d.head, tube([[0, 2.34, -0.04], [0.01, 2.54, -0.05], [0.09, 2.66, -0.05], [0.19, 2.69, -0.05]], 0.095), yellow);
+    d.put(d.head, ball(0.1), brown, 0.2, 2.69, -0.05).scale.set(0.8, 1, 1);
+    for (const s of [-1, 1]) {
+      d.put(d.head, ball(0.072), 0xff9bb0, s * 0.42, 2.02, 0.32).scale.set(1, 0.62, 0.45);
+      d.put(d.head, ball(0.042), 0x2b2530, s * 0.15, 2.35, 0.33);
+      d.put(d.head, ball(0.014), 0xffffff, s * 0.15 + 0.014, 2.365, 0.368);
+    }
+    d.put(d.head, ring(0.045, 0.009, Math.PI), brown, 0, 2.32, 0.37).rotation.z = Math.PI;
+    d.arms.forEach((arm) => {
+      d.put(arm, ball(0.12), yellow, 0, -0.52, 0);
+      d.put(arm, ring(0.09, 0.028), cream, 0, -0.43, 0).rotation.x = Math.PI / 2;
+    });
+  }), view: { turn: 0.35, height: 1.6, distance: 4.8 } },
 
   // 아우터
   '네온 바람막이': windbreaker(0xd7f542, 0x2f3542),
