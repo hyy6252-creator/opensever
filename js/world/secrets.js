@@ -67,26 +67,32 @@ export function createSecrets({ scene, me, remotes, blocked, reward, has, toast 
   sigh.position.set(snowman.x, 3.7, snowman.z);
   let state = 'lost'; // lost: 떨어져 있음, held: 들고 있음, fixed: 눈사람이 되찾음
   let since = 0;
-  // 마을 아무 빈자리. 쪽지·눈사람·얼음판에서는 떨어뜨리고, 둘레에 설 자리가 있어야 한다
+  // 화면에서 살짝 가려지는 곳: 전나무와 트리의 뒤쪽(화면 위쪽). 쪽지·눈사람에서는 떨어뜨린다
+  const PINES = [[1, 1], [1, -1], [-1, 1], [-1, -1]].flatMap(([sx, sz]) =>
+    [[5.5, 22.5, 1.3], [8, 23, 0.9]].flatMap(([a, b, size]) => [[sx * a, sz * b, size], [sx * b, sz * a, size]]));
+  const HIDEOUTS = [
+    ...PINES.map(([x, z, size]) => [x, z, 0.8 * size + 0.35, size]), // 자리, 뒤로 물러나는 거리, 가리는 반 폭
+    [0, 0, 4.3, 3], // 가운데 큰 트리 뒤
+  ];
   const openSpot = () => {
-    for (let tries = 0; tries < 200; tries++) {
-      const a = Math.random() * Math.PI * 2;
-      const r = 6 + Math.random() * 16;
-      const x = Math.sin(a) * r;
-      const z = Math.cos(a) * r;
-      if ([[0, 0], [0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]].some(([dx, dz]) => blocked(x + dx, z + dz))) continue;
-      if (notes.some((n) => Math.hypot(x - n.x, z - n.z) < 10)) continue;
-      if (Math.hypot(x - snowman.x, z - snowman.z) < 10 || Math.hypot(x - ICE.x, z - ICE.z) < ICE.r + 1) continue;
-      return [x, z];
+    const spots = [];
+    for (const [x, z, back, half] of HIDEOUTS) {
+      for (const side of [-1.1, -1, 1, 1.1].map((k) => k * half)) { // 가장자리에 두어 끝이 살짝 내비치게
+        const at = [x + (-back + side) * Math.SQRT1_2, z + (-back - side) * Math.SQRT1_2];
+        if (blocked(...at)) continue;
+        if (notes.some((n) => Math.hypot(at[0] - n.x, at[1] - n.z) < 8)) continue;
+        if (Math.hypot(at[0] - snowman.x, at[1] - snowman.z) < 10) continue;
+        spots.push(at);
+      }
     }
-    return [3, 9];
+    return spots[Math.floor(Math.random() * spots.length)] ?? [3, 9];
   };
   const drop = () => {
     const [x, z] = openSpot();
     scene.add(carrot);
-    carrot.position.set(x, 0.19, z);
-    carrot.rotation.set(0, Math.random() * 6, 0.12);
-    carrot.scale.setScalar(1);
+    carrot.position.set(x, 0.13, z); // 눈에 반쯤 묻혀 있다
+    carrot.rotation.set(0, Math.random() * 6, 0.35);
+    carrot.scale.setScalar(0.8);
     carrot.visible = true;
     state = 'lost';
     snowman.nose.visible = false;
@@ -101,7 +107,8 @@ export function createSecrets({ scene, me, remotes, blocked, reward, has, toast 
     const at = me.root.position;
     const toSnowman = Math.hypot(at.x - snowman.x, at.z - snowman.z);
     sigh.visible = state !== 'fixed' && toSnowman < 8;
-    glint.visible = state === 'lost';
+    // 반짝임은 가까이 가야 보인다
+    glint.visible = state === 'lost' && Math.hypot(at.x - carrot.position.x, at.z - carrot.position.z) < 3;
     if (state === 'lost') {
       glint.position.set(carrot.position.x, 0.45, carrot.position.z);
       glint.material.opacity = Math.max(0, Math.sin(time * 2.4)) * 0.8;
