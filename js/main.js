@@ -143,9 +143,9 @@ function tree(x, z, s = 1) {
 ].forEach(([x, z], i) => tree(x, z, 0.85 + (i % 3) * 0.2));
 
 // 연못
-const pond = mesh(new THREE.CylinderGeometry(3.5, 3.5, 0.1, 10), palette.pond, 23, 0.05, -23);
+const pond = mesh(new THREE.CylinderGeometry(5.8, 5.8, 0.1, 24), palette.pond, 23, 0.05, -23);
 pond.castShadow = false;
-circles.push({ x: 23, z: -23, r: 3.5 });
+circles.push({ x: 23, z: -23, r: 5.8 });
 
 // 꽃 (충돌 없음)
 for (let i = 0; i < (palette.flowers ? 140 : 0); i++) {
@@ -1061,6 +1061,33 @@ const vault = createVault({
   },
 });
 
+// 하늘고래와 아기 고래 이야기
+let whale = null;
+let whaleQuest = null;
+Promise.all([import('./world/whale.js'), import('./world/whalequest.js')]).then(([{ createWhale }, { createWhaleQuest }]) => {
+  whale = createWhale({
+    scene,
+    focus(at, dt, shake = 0) {
+      following = false;
+      const shift = new THREE.Vector3(at.x, 1.2 + Math.max(0, at.y) * 0.7, at.z)
+        .sub(controls.target).multiplyScalar(1 - Math.exp(-2.5 * dt));
+      shift.x += (Math.random() - 0.5) * shake;
+      shift.y += (Math.random() - 0.5) * shake;
+      camera.position.add(shift);
+      controls.target.add(shift);
+    },
+    release: () => { following = true; },
+  });
+  whaleQuest = createWhaleQuest({
+    scene, vault, me, whale, blocked,
+    running: () => keys.has('ShiftLeft') || keys.has('ShiftRight'),
+    toast: (text, ms) => gacha.toast(text, ms),
+    load: () => gacha.whale(),
+    save: (state) => gacha.setWhale(state),
+    reward: (key, coins) => gacha.reward(key, coins),
+  });
+});
+
 const drawMinimap = createMinimap({ half: HALF, plaza: PLAZA_HALF, circles, rects });
 const clock = new THREE.Clock();
 mergeStatic(scene);
@@ -1069,7 +1096,7 @@ const secrets = createSecrets({ scene, me, remotes, blocked, reward: gacha.rewar
 
 // 걷거나 화면이 움직일 때는 매 프레임, 가만히 있을 때는 초당 30번만 그려 전력을 아낀다
 const IDLE_FRAME_MS = 1000 / 30;
-const moving = () => vault.active || renderer.domElement.classList.contains('dragging')
+const moving = () => whale?.active || vault.active || renderer.domElement.classList.contains('dragging')
   || target !== null || keys.size > 0 || me.air > 0 || zoomGoal !== null
   || (following && Math.hypot(controls.target.x - player.position.x, controls.target.z - player.position.z) > 0.05)
   || [...remotes.values()].some((r) => r.air > 0 || r.root.position.distanceTo(r.goal) > 0.05);
@@ -1093,6 +1120,8 @@ renderer.setAnimationLoop((now) => {
   }
   noteCard.hidden = !byNote || noteClosed || vault.active;
   vault.update(clock.elapsedTime);
+  if (!vault.active) whale?.update(clock.elapsedTime, dt);
+  whaleQuest?.update(clock.elapsedTime, dt);
   animatePlaza(clock.elapsedTime);
   // 뽑기 아이템의 움직임은 두 화면에 한 번, 가까운 캐릭터만. 화면을 축소하면 이펙트와 움직임을 끈다
   const far = controls.getDistance() > FAR_VIEW;

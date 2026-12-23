@@ -95,11 +95,12 @@ export async function startNet(game) {
     let oldRules = false; // 규칙에 extra 가 아직 없으면 빼고 보낸다
     let noWear = false; // 규칙에 wear 가 아직 없으면 빼고 보낸다
 
-    startChat({ game, db, dbApi, uid, name });
+    // 로컬은 혼자 시험하는 곳: 다른 사람을 받지 않고, 내 위치와 채팅도 올리지 않는다
+    const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+    if (!local) startChat({ game, db, dbApi, uid, name });
 
     // 보물방을 처음 연 순서. 이미 적혀 있으면 0. 로컬에서 시험한 것은 올리지 않는다
     game.connectVault(async () => {
-      const local = ['localhost', '127.0.0.1'].includes(location.hostname);
       const ref = dbApi.ref(db, 'vault');
       try {
         const before = (await dbApi.get(ref)).val() || {};
@@ -117,8 +118,13 @@ export async function startNet(game) {
     // 해금한 비밀은 모두가 함께 본다. 로컬에서 시험한 것은 서버에 올리지 않는다
     const questWarn = (e) => console.warn('비밀 해금 공유 실패. 데이터베이스 규칙을 게시해 주세요.', e);
     dbApi.onValue(dbApi.ref(db, 'quests'), (snapshot) => game.setQuests(Object.keys(snapshot.val() || {})), questWarn);
-    if (!['localhost', '127.0.0.1'].includes(location.hostname)) {
+    if (!local) {
       game.connectQuests((key) => dbApi.set(dbApi.ref(db, `quests/${key}`), true).catch(questWarn));
+    }
+
+    if (local) {
+      $('status').textContent = `${name} 님 · 로컬 혼자 놀기`;
+      return;
     }
 
     const fail = (e) => {

@@ -13,7 +13,7 @@ const QUESTS = [
   { key: 'heart' },
   { key: 'recipe' },
   { key: 'vault' },
-  {},
+  { key: 'whale' },
 ];
 
 // 아이콘은 가운데가 (0, 0), 둘레 140 안에 그린다. c(색) 는 흑백일 때 회색으로 바꿔 준다
@@ -94,6 +94,20 @@ const ICONS = {
     path(ctx, c('#f3b32b'), () => ctx.rect(-9, -12, 18, 74));
     path(ctx, c('#f3b32b'), () => ctx.rect(8, 32, 22, 12));
     path(ctx, c('#f3b32b'), () => ctx.rect(8, 50, 16, 12));
+  },
+  whale(ctx, c) {
+    path(ctx, c('#3f7fe0'), () => {
+      ctx.moveTo(-70, 6);
+      ctx.bezierCurveTo(-62, -52, 30, -46, 40, 4);
+      ctx.quadraticCurveTo(52, 6, 56, -20);
+      ctx.lineTo(36, -44);
+      ctx.quadraticCurveTo(58, -38, 62, -28);
+      ctx.quadraticCurveTo(66, -44, 84, -44);
+      ctx.lineTo(68, -18);
+      ctx.bezierCurveTo(66, 62, -52, 66, -70, 6);
+    });
+    path(ctx, c('#cfe2ff'), () => ctx.ellipse(-18, 28, 44, 16, 0, 0, 7));
+    path(ctx, c('#101838'), () => ctx.arc(-38, -2, 7, 0, 7));
   },
   soon(ctx) {
     ctx.fillStyle = '#8f877e';

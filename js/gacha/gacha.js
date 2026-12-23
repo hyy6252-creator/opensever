@@ -83,6 +83,7 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
     delete saved.daily;
     delete saved.vault;
     delete saved.tries;
+    delete saved.whale;
     saved.worn = Object.fromEntries(Object.entries(saved.worn).filter(([, name]) => name !== '황금 붕어빵'));
     keep();
     history.replaceState(null, '', location.pathname); // 새로고침할 때 또 지우지 않게
@@ -609,6 +610,12 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
       saved.found ??= [];
       if (!saved.found.includes('vault')) saved.found.push('vault');
       saved.coins += coins;
+      keep();
+    },
+    // 아기 고래 이야기가 어디까지 왔는지
+    whale: () => saved.whale,
+    setWhale(state) {
+      saved.whale = state;
       keep();
     },
     code: () => encodeWear(saved.worn), // 지금 입은 것
