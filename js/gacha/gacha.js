@@ -518,7 +518,7 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
 
   // 아바타 창에서 가진 아이템을 고를 수 있게 한다
   const closet = {
-    allowed: () => local || OWNERS.includes(uid),
+    allowed: () => local || Boolean(uid), // 로그인한 사람은 누구나
     // 그 칸에 넣을 수 있는, 가진 아이템
     owned(slot) {
       if (!closet.allowed()) return [];
@@ -545,7 +545,9 @@ export function createGacha({ look, makeCharacter, applyLook, surface, onWear })
     warm,
     code: () => encodeWear(saved.worn), // 지금 입은 것
     open(index) {
-      if (!local && !OWNERS.includes(uid)) return toast('준비중입니다');
+      if (!closet.allowed()) return toast('로그인하면 뽑기를 할 수 있어요');
+      // 코인 채우기는 운영자의 시험용이다
+      $('gacha-refill').style.display = local || OWNERS.includes(uid) ? '' : 'none';
       studio ??= createStudio();
       dialog.showModal();
       show(index);
